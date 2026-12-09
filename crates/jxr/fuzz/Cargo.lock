@@ -68,9 +68,9 @@ checksum = "252afb9ae5eaa683babdc6a068b3f5726eb19e05070c731f9b2a23a7c3e8ed34"
 
 [[package]]
 name = "fearless_simd"
-version = "1.0.0"
+version = "1.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f3772b63c40606beea8fe1f7b06a60de27ceb9bfc2d9dad3427368ca41dc7e62"
+checksum = "6a7107516a8be9a4ffe92495f3dbfe04348be0ad18f17c67a1d846511f99e599"
 
 [[package]]
 name = "find-msvc-tools"
@@ -92,7 +92,8 @@ dependencies = [
 [[package]]
 name = "j2k-core"
 version = "0.14.0"
-source = "git+https://github.com/frames-sg/j2k?branch=main#bf612ad22062157a1cf582d28e129be1988e83c5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cc87cbba1b8db392e32554cf48ca9bdb24f6d4eca6a4ee7c96515b1b022adb08"
 dependencies = [
  "libc",
  "thiserror",
@@ -111,7 +112,7 @@ dependencies = [
 
 [[package]]
 name = "jxr"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "jxr-core",
  "jxr-cuda",
@@ -152,7 +153,7 @@ version = "0.2.1"
 
 [[package]]
 name = "jxr-native"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "fearless_simd",
  "jxr-core",

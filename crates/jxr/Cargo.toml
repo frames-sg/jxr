@@ -1,7 +1,7 @@
 [package]
 name = "jxr"
 description = "JPEG XR decoder and encoder with optional Metal and CUDA reconstruction"
-version = "0.5.2"
+version = "0.5.3"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -19,7 +19,7 @@ cuda = ["dep:jxr-cuda"]
 
 [dependencies]
 jxr-core = { path = "../jxr-core", version = "=0.5.1" }
-jxr-native = { path = "../jxr-native", version = "=0.5.2" }
+jxr-native = { path = "../jxr-native", version = "=0.5.3" }
 jxr-metal = { path = "../jxr-metal", version = "=0.5.2", optional = true }
 jxr-cuda = { path = "../jxr-cuda", version = "=0.5.1", optional = true }
 rayon.workspace = true

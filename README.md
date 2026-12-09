@@ -24,8 +24,7 @@ existing codestream in an Annex-A file.
 cargo add jxr
 ```
 
-Requires **Rust 1.99.0 or newer**. The current release is **0.5.2**; see the
-[release notes](docs/releasing.md#052-release) for migration details.
+Requires **Rust 1.99.0 or newer**. See the [0.5.3 release notes](docs/releasing.md#053-patch-release) for dependency compatibility.
 
 ## What it does
 

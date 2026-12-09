@@ -1,7 +1,7 @@
 [package]
 name = "jxr-native"
 description = "Safe Rust JPEG XR parser, CPU decoder, CPU encoder, and Annex-A writer"
-version = "0.5.2"
+version = "0.5.3"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
