@@ -311,3 +311,13 @@ Every published package changes. `jxr-math`, `jxr-core`, `jxr-native`,
 
 `jxr-math` takes a package-level version; the workspace version stays the
 baseline for the unpublished crates.
+
+## 0.5.3 patch release
+
+`jxr-native` accepts compatible `fearless_simd` 1.x releases starting at
+1.0.0. This lets applications use JXR alongside `egui` 0.38, whose renderer
+requires `fearless_simd` 1.1 or newer. See [issue #33](https://github.com/frames-sg/jxr/issues/33).
+
+The workspace and published crates both use the J2K 0.14 line from crates.io.
+Publish `jxr-native` 0.5.3, then `jxr` 0.5.3, followed by `jxr-image` 0.5.3
+and `jxr-mpsgraph` 0.6.3 to carry the fix through their exact JXR dependencies.

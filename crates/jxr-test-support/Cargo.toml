@@ -14,8 +14,8 @@ metal = ["jxr/metal"]
 cuda = ["jxr/cuda"]
 
 [dependencies]
-jxr = { path = "../jxr", version = "=0.5.2" }
-jxr-native = { path = "../jxr-native", version = "=0.5.2" }
+jxr = { path = "../jxr", version = "=0.5.3" }
+jxr-native = { path = "../jxr-native", version = "=0.5.3" }
 rayon.workspace = true
 thiserror.workspace = true
 

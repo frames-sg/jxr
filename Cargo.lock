@@ -112,7 +112,8 @@ dependencies = [
 [[package]]
 name = "j2k-core"
 version = "0.14.0"
-source = "git+https://github.com/frames-sg/j2k?branch=main#bf612ad22062157a1cf582d28e129be1988e83c5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cc87cbba1b8db392e32554cf48ca9bdb24f6d4eca6a4ee7c96515b1b022adb08"
 dependencies = [
  "libc",
  "thiserror",
@@ -122,7 +123,8 @@ dependencies = [
 [[package]]
 name = "j2k-metal-support"
 version = "0.14.0"
-source = "git+https://github.com/frames-sg/j2k?branch=main#bf612ad22062157a1cf582d28e129be1988e83c5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "521206a716dd98ce300761dd28048613110a1fcd7ec467f655d3759feb3331e1"
 dependencies = [
  "j2k-core",
  "log",
@@ -134,7 +136,8 @@ dependencies = [
 [[package]]
 name = "j2k-mpsgraph-support"
 version = "0.14.0"
-source = "git+https://github.com/frames-sg/j2k?branch=main#bf612ad22062157a1cf582d28e129be1988e83c5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "95775cc3800ece751da65bb6124baa4e3b4cf6291126a40e3e3179a6c53bec5b"
 dependencies = [
  "block2",
  "objc2",
@@ -145,7 +148,7 @@ dependencies = [
 
 [[package]]
 name = "jxr"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "jxr-core",
  "jxr-cuda",
@@ -183,7 +186,7 @@ dependencies = [
 
 [[package]]
 name = "jxr-image"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "image",
  "jxr",
@@ -210,7 +213,7 @@ dependencies = [
 
 [[package]]
 name = "jxr-mpsgraph"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "j2k-metal-support",
  "j2k-mpsgraph-support",
@@ -228,7 +231,7 @@ dependencies = [
 
 [[package]]
 name = "jxr-native"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "fearless_simd",
  "jxr-core",
