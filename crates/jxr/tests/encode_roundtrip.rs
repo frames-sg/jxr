@@ -1,11 +1,12 @@
 //! Encoded codestreams decoded back through the public CPU decoder.
 
 use jxr::{
-    AlphaMode, AnnexABitDepth, AnnexAPixelFamily, AnnexAPixelFormat, AnnexAPixelFormatDescriptor,
-    AnnexAWriteOptions, BandPresence, BitstreamMode, ChannelLayout, ChromaSampling, ColorFormat,
-    DecodeRequest, DecodeScale, DecodedSamples, EncodeQuantizers, EncodeRequest, JxrErrorKind,
-    JxrView, OverlapMode, PixelFormat, Profile, SampleFormat, SourceImage, SourcePlane,
-    SourceSamples, encode, encode_codestream, encode_codestreams, write_annex_a,
+    AlphaHandling, AlphaMode, AnnexABitDepth, AnnexAPixelFamily, AnnexAPixelFormat,
+    AnnexAPixelFormatDescriptor, AnnexAWriteOptions, BandPresence, BitstreamMode, ChannelLayout,
+    ChromaSampling, ColorFormat, DecodeRequest, DecodeScale, DecodedSamples, EncodeQuantizers,
+    EncodeRequest, JxrErrorKind, JxrView, OverlapMode, PixelFormat, Profile, SampleFormat,
+    SourceImage, SourcePlane, SourceSamples, encode, encode_codestream, encode_codestreams,
+    write_annex_a,
 };
 
 const GRAY8: PixelFormat = PixelFormat::U8(ChannelLayout::Luma);

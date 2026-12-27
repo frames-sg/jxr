@@ -16,7 +16,9 @@ syntax or JPEG 2000 `.jpx` wrappers.
   profile/level, orientation, zero-copy ICC bytes, primary plane, and separate alpha.
 - Complete typed classification of the Annex-A Table A.6 pixel GUIDs, including
   RGB/BGR storage padding and premultiplied separate alpha, lossless retention
-  of unknown GUIDs, and consistency checks against parsed syntax.
+  of unknown GUIDs, and consistency checks against parsed syntax. A known
+  GUID decides whether the samples are premultiplied, even if the codestream
+  header disagrees.
 - WIC's additional 32-bit RGBA/PRGBA and 96-bit RGB float pixel GUIDs,
   including premultiplied separate-alpha metadata.
 - Spatial and indexed frequency-mode Y-only, YUV420, YUV422, YUV444, YUVK, and
