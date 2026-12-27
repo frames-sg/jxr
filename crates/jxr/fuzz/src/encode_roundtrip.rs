@@ -313,7 +313,6 @@ impl Case {
         }
     }
 
-    /// The image as the encoder borrows it.
     fn image(&self) -> Result<SourceImage<'_>, JxrError> {
         let samples = SourceSamples::from(&self.stored);
         let image = SourceImage::new(self.width, self.height, self.format, samples)?;
@@ -335,8 +334,6 @@ impl Case {
         jxr::encode(&self.image()?, &self.request)
     }
 
-    /// Encode the image and decode the file, or `None` when the encoder
-    /// refused the case.
     fn round_trip(&self) -> Option<DecodedSamples> {
         let encoded = self.encode();
         if encoded != self.encode() {
@@ -391,8 +388,6 @@ impl Case {
         )
     }
 
-    /// The colour samples and the alpha samples of an image of the case's
-    /// format, as bit patterns.
     fn channels(&self, samples: &DecodedSamples) -> (Vec<u32>, Vec<u32>) {
         let values: Vec<u32> = match samples {
             DecodedSamples::BitPacked(values) | DecodedSamples::U8(values) => {
@@ -455,7 +450,6 @@ impl Case {
     }
 }
 
-/// Check every property of one case.
 fn check(case: &Case) {
     let Some(decoded) = case.round_trip() else {
         return;

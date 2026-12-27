@@ -137,7 +137,6 @@ fn layouts() -> [(&'static str, ChannelLayout, EncodeRequest); 5] {
 
 #[test]
 fn encoder_memory_goes_with_the_width_of_the_image() {
-    // The probe sees an allocation of a known size, and its release.
     let (mut block, usage) = measure(|| vec![0_u8; 1 << 20]);
     assert!(usage.peak_bytes >= block.len() && usage.peak_bytes < block.len() + 4096);
     assert!(usage.allocations >= 1);

@@ -171,7 +171,6 @@ fn flat_images_at_every_power_of_two_hold_every_property() {
     ];
     let mut cases = Vec::new();
     for format in declared_formats() {
-        // The smallest image every format allows.
         let dimensions = if format.0.planar_sampling().is_some() {
             (2, 2)
         } else {

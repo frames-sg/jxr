@@ -49,7 +49,6 @@ fn encode_gray(pixels: &[u8], width: u32, height: u32, request: &EncodeRequest) 
 
 #[test]
 fn lossless_gray_round_trips_for_every_overlap_mode_and_size() {
-    // Sizes cover a single partial macroblock, exact multiples, and margins.
     for (width, height) in [(1, 1), (16, 16), (37, 21), (64, 48), (130, 75)] {
         let pixels = gray_image(width, height, u64::from(width * 31 + height));
         for overlap in [OverlapMode::None, OverlapMode::One, OverlapMode::Two] {
@@ -62,7 +61,6 @@ fn lossless_gray_round_trips_for_every_overlap_mode_and_size() {
     }
 }
 
-/// Whether two images differ anywhere by more than `tolerance`.
 fn differs_beyond(first: &[u8], second: &[u8], tolerance: u8) -> bool {
     first.len() != second.len()
         || first
@@ -103,7 +101,6 @@ fn soft_tile_size_changes_the_coding_but_not_the_decoded_samples() {
                     lossless,
                     "{case}"
                 );
-                // A lossy image is still close to its source.
                 assert!(!differs_beyond(&gray_samples, &gray, 40), "{case}");
                 for max_tile in [1, 2, 3, 5] {
                     let tiled_gray = encode_gray(&gray, width, height, &request(max_tile));
@@ -201,7 +198,6 @@ fn a_decode_through_a_thread_pool_stores_what_a_decode_on_one_thread_does() {
 
 #[test]
 fn the_default_tile_size_splits_an_image_larger_than_one_tile() {
-    // 560 samples are 35 macroblocks: two default tiles across, one down.
     let (width, height) = (560, 40);
     let rgb = colour_image(width, height, 3, 47);
     let source = SourceImage::new(width, height, RGB8, SourceSamples::U8(&rgb)).unwrap();
@@ -215,8 +211,6 @@ fn the_default_tile_size_splits_an_image_larger_than_one_tile() {
         assert_eq!(view.info().tiles.column_widths.len(), 2);
         assert_eq!(view.info().tiles.row_heights.len(), 1);
         assert!(!view.info().tiles.hard_tiles);
-        // The largest tiles a request can ask for keep it one tile, with
-        // the same decoded samples and no more bytes.
         let one_tile = encode(&source, &base.clone().with_max_tile_macroblocks(255)).unwrap();
         let view = JxrView::parse(&one_tile).unwrap();
         assert_eq!(view.info().tiles.column_widths.len(), 1);
@@ -267,7 +261,6 @@ fn annex_a_file_declares_the_source_format_and_decodes_identically() {
     let request = EncodeRequest::lossless();
     let file = encode(&image, &request).unwrap();
     let view = JxrView::parse(&file).unwrap();
-    // The container wraps exactly the raw codestream the encoder produces.
     assert_eq!(
         view.codestream(),
         encode_codestream(&image, &request).unwrap()
@@ -419,8 +412,6 @@ fn channel_order_is_carried_by_the_container_not_the_samples() {
     )
     .unwrap();
     let request = EncodeRequest::lossless();
-    // The same picture codes to the same codestream whichever order it was
-    // supplied in, and either file decodes to either order.
     assert_eq!(
         encode_codestream(&rgb_image, &request).unwrap(),
         encode_codestream(&bgr_image, &request).unwrap()
@@ -480,7 +471,6 @@ fn lossy_colour_honours_separate_chroma_quantizers() {
     assert!(error(&uniform_file) > 0);
     assert!(coarse_file.len() < uniform_file.len());
     assert!(error(&coarse_file) > error(&uniform_file));
-    // A lossless luma request is still lossy once chroma is quantized.
     let mixed = EncodeRequest::lossless().with_chroma_quantizers(EncodeQuantizers::uniform(40));
     assert!(!mixed.is_lossless());
     assert!(error(&encode(&image, &mixed).unwrap()) > 0);
@@ -528,7 +518,6 @@ fn values(count: usize, seed: u64) -> Vec<u32> {
         .collect()
 }
 
-/// Encode losslessly and decode back in the same pixel format.
 fn round_trip(
     width: u32,
     height: u32,
@@ -676,8 +665,6 @@ fn floats_keep_the_configured_mantissa_and_recode_exactly() {
             "{original} decoded as {value}"
         );
     }
-    // What the decoder returns is exactly representable, so coding it again
-    // changes nothing.
     let decoded = DecodedSamples::F32(decoded);
     assert_eq!(round_trip(width, height, format, &decoded), decoded);
 }
@@ -735,7 +722,6 @@ fn multichannel_samples(
         for x in 0..width {
             for channel in 0..u32::from(channels) {
                 let ramp = x * (channel + 1) * 257 + y * (7 - channel % 7) * 131;
-                // Every third pixel is unconstrained noise, extremes included.
                 let value = noise.next().unwrap();
                 let sample = if (x + y + channel).is_multiple_of(3) {
                     value
@@ -766,7 +752,6 @@ fn multichannel_format(layout: ChannelLayout, sixteen_bit: bool) -> PixelFormat 
     }
 }
 
-/// Encode with `request` and decode back in the same pixel format.
 fn recode(
     width: u32,
     height: u32,
@@ -959,8 +944,6 @@ fn lossy_cmyk_and_n_component_stay_close_and_shrink() {
                 }
             }
         }
-        // Coarser quantizers on every component but the first cost quality
-        // and save bytes.
         let uniform = EncodeRequest::lossy(EncodeQuantizers::uniform(parameters[0]));
         let coarse = uniform
             .clone()
@@ -1016,7 +999,6 @@ fn largest_error(source: &[u8], decoded: &[u8]) -> u8 {
         .unwrap()
 }
 
-/// The samples of a decoded image's first plane without row padding.
 fn tight_rows(image: &jxr::DecodedImage) -> Vec<u8> {
     let DecodedSamples::U8(samples) = &image.samples else {
         panic!("decode returned {:?}", image.format);
@@ -1030,9 +1012,6 @@ fn tight_rows(image: &jxr::DecodedImage) -> Vec<u8> {
     }
     pixels
 }
-
-// Sources at the limits of the coded arithmetic, found by the
-// `encode_roundtrip` fuzz target: every file the encoder returns decodes.
 
 #[test]
 fn a_coefficient_of_i32_min_is_refused_or_round_trips() {

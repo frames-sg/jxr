@@ -71,7 +71,6 @@ pub(super) fn macroblocks(seed: u64, bands: BandPresence) -> Vec<QuantizedMacrob
         .collect()
 }
 
-/// The header of a plane whose every band carries unit quantizers.
 pub(super) fn unit_quantizer_plane(
     internal_color_format: u8,
     components: u16,
@@ -200,8 +199,6 @@ fn resolve_high_pass(high: &mut [i32; 256], mode: PredictionMode, geometry: Comp
     .unwrap();
 }
 
-/// One component's window of a decoded tile, with the records of its
-/// macroblocks.
 #[derive(Debug)]
 pub(super) struct DecodedWindow {
     pub(super) stored: Vec<i32>,
@@ -385,7 +382,6 @@ pub(super) fn check_frequency_tiles(
     for (bands, trim_flexbits) in BAND_SETS {
         let case = format!("{colour:?} alpha {with_alpha} {bands:?} trim {trim_flexbits:?}");
         let components = plane_macroblocks(colour, bands);
-        // Alpha coefficients unrelated to the primary plane's.
         let alpha = with_alpha.then(|| macroblocks(4_242, bands));
         let options = PacketOptions {
             colour,
@@ -594,7 +590,6 @@ fn plane_writer_interleaves_low_pass_with_each_high_pass_block() {
     }
 }
 
-/// Decode a one-macroblock Y-only tile and return its stored coefficients.
 fn decode_one(
     packet: &[u8],
     plane: &ImagePlaneHeader,

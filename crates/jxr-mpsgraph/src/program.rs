@@ -416,7 +416,6 @@ impl SubmittedMpsGraphRun {
 
 impl Drop for SubmittedMpsGraphRun {
     fn drop(&mut self) {
-        // Cleanup waits without extracting metadata or allocating output vectors.
         let _ = self.graph.wait();
         if let Some(codec) = self.codec.take() {
             let _ = codec.wait();

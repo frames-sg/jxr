@@ -705,8 +705,6 @@ impl PixelReader<'_> {
         let format = self.format;
         let (width, _) = self.dimensions()?;
         let row_samples = width * format.pixel_samples;
-        // One channel of a row, from its offset within the pixel, into one
-        // plane row.
         let channel = |stored: &[T], offset: usize, row: &mut [i32], scale, scaled| {
             let stored = stored[offset..].iter().step_by(format.pixel_samples);
             read_channel(stored, row, |value| sample(scale, scaled, value))
@@ -1042,7 +1040,6 @@ mod tests {
         assert_eq!(deep.bit_depth, OutputBitDepth::U16 { shift_bits: 0 });
         for channels in 3..=8_u16 {
             let format = PixelFormat::U16(ChannelLayout::NComponent(channels));
-            // The direct-CMYK choice does not reach other formats.
             let resolved = SourceFormat::resolve(format, false, None, &direct).unwrap();
             let color = ColorFormat::NComponent(channels);
             assert_eq!(
@@ -1102,7 +1099,6 @@ mod tests {
         ];
         for (channel_layout, request) in cases {
             let channels = usize::from(channel_layout.channel_count());
-            // Extremes, mid-range, and unrelated values in every channel.
             let samples: Vec<u16> = (0..6 * channels)
                 .map(|index| match index % 5 {
                     0 => 0,
@@ -1283,8 +1279,6 @@ mod tests {
                 "{format:?}"
             );
             assert_eq!(resolved.alpha, format.has_alpha(), "{format:?}");
-            // The components are the stored channels: nothing is converted
-            // and nothing is filtered.
             assert_eq!(resolved.decimation(), None, "{format:?}");
             let mut pixel = [[-5_i32], [900], [0]];
             let mut rows = pixel.each_mut().map(<[i32; 1]>::as_mut_slice);
@@ -1295,7 +1289,6 @@ mod tests {
                 output_color_code(AnnexAPixelFamily::Yuv(sampling))
             );
         }
-        // A depth the table does not declare for the storage is refused.
         let wide_420 = PixelFormat::U8(ChannelLayout::Yuv(ChromaSampling::Cs420));
         assert_eq!(
             SourceFormat::resolve(wide_420, false, Some(10), &request)
@@ -1316,7 +1309,6 @@ mod tests {
         ] {
             let request = EncodeRequest::lossless().with_chroma_sampling(sampling);
             let decimation = (sampling != ChromaSampling::Cs444).then_some(sampling);
-            // RGB of every storage, RGBE, and YUV 4:4:4 take the sampling.
             for format in [
                 rgb,
                 PixelFormat::U8(ChannelLayout::Bgra),
@@ -1332,7 +1324,6 @@ mod tests {
                     "{format:?}"
                 );
                 assert_eq!(resolved.decimation(), decimation, "{format:?}");
-                // What a decoder returns does not change.
                 assert_eq!(
                     resolved.output_color,
                     SourceFormat::resolve(format, false, None, &EncodeRequest::lossless())
@@ -1340,8 +1331,6 @@ mod tests {
                         .output_color
                 );
             }
-            // Formats with no chroma to subsample, and chroma that already
-            // is, are coded as without the option.
             for format in [
                 PixelFormat::U8(ChannelLayout::Luma),
                 PixelFormat::U8(ChannelLayout::Cmyk),
@@ -1365,7 +1354,6 @@ mod tests {
         let layout = ImageLayout::new(width, height, &request).unwrap();
         for (sampling, chroma_height) in [(ChromaSampling::Cs420, 2), (ChromaSampling::Cs422, 4)] {
             let pixel_format = PixelFormat::U8(ChannelLayout::Yuva(sampling));
-            // Y, U, V and alpha planes of distinct values.
             let chroma = 3 * chroma_height;
             let samples: Vec<u8> = (0..24 + 2 * chroma + 24)
                 .map(|index| u8::try_from(index * 3 % 251).unwrap())
@@ -1380,7 +1368,6 @@ mod tests {
                 };
                 let planes =
                     component_planes(&image, &layout, format, scaling, PlaneSet::All).unwrap();
-                // One macroblock: sixteen luma columns and eight chroma ones.
                 let chroma_rows = if sampling == ChromaSampling::Cs420 {
                     8
                 } else {
@@ -1411,7 +1398,6 @@ mod tests {
                     };
                     for y in 0..plane.len() / padded {
                         for x in 0..padded {
-                            // Positions beyond the plane repeat its edge.
                             let source = offset
                                 + y.min(plane_height - 1) * plane_width
                                 + x.min(plane_width - 1);
@@ -1430,7 +1416,6 @@ mod tests {
     #[test]
     fn subsampled_coding_filters_the_padded_chroma_planes() {
         let (width, height) = (20_u32, 9_u32);
-        // Red and blue a constant away from green: constant chroma.
         let pixels: Vec<u8> = (0..width * height)
             .flat_map(|index| {
                 let green = u8::try_from(40 + index % 150).unwrap();
@@ -1458,12 +1443,9 @@ mod tests {
             let planes = component_planes(&image, &layout, format, scaling, PlaneSet::All)
                 .unwrap()
                 .colour;
-            // Luma is untouched; chroma has half the columns of the padded
-            // plane, and for 4:2:0 half its rows.
             assert_eq!(planes[0], full[0], "{sampling:?}");
             for component in 1..3 {
                 assert_eq!(planes[component].len(), chroma_samples, "{sampling:?}");
-                // A constant plane stays constant through the filter.
                 assert!(
                     planes[component]
                         .iter()
@@ -1477,7 +1459,6 @@ mod tests {
     #[test]
     fn samples_beyond_the_declared_depth_are_rejected_where_they_are_used() {
         let format = PixelFormat::U16(ChannelLayout::Yuv(ChromaSampling::Cs444));
-        // Two rows of two pixels with one unused sample between the rows.
         let mut samples = [1023_u16; 13];
         samples[6] = 4000;
         let image = SourceImage::new(2, 2, format, SourceSamples::U16(&samples))
@@ -1486,7 +1467,6 @@ mod tests {
             .unwrap()
             .with_sample_bits(10)
             .unwrap();
-        // Row padding is not part of the image.
         assert!(check_sample_depth(&image).is_ok());
         samples[9] = 1024;
         let image = SourceImage::new(2, 2, format, SourceSamples::U16(&samples))
@@ -1501,7 +1481,6 @@ mod tests {
                 .kind,
             JxrErrorKind::InvalidRequest
         );
-        // A planar image is checked plane by plane.
         let planar = PixelFormat::U16(ChannelLayout::Yuv(ChromaSampling::Cs422));
         let mut samples = [7_u16; 8];
         let within = |samples: &[u16]| {
@@ -1645,7 +1624,6 @@ mod tests {
                 DecodedSamples::I32(values.map(|value| value.cast_signed() >> 6).collect())
             }
             PixelFormat::F16(_) => DecodedSamples::F16(values.map(low16).collect()),
-            // Every bit pattern: denormals, infinities and NaNs among them.
             PixelFormat::F32(_) => DecodedSamples::F32(values.map(f32::from_bits).collect()),
             PixelFormat::Rgb555 => DecodedSamples::Rgb555(values.map(low16).collect()),
             PixelFormat::Rgb565 => DecodedSamples::Rgb565(values.map(low16).collect()),
@@ -1780,8 +1758,6 @@ mod tests {
         };
         let format = (format, sample_bits);
         let mut hash = 0xcbf2_9ce4_8422_2325;
-        // One pixel, partial macroblocks, whole ones, and several of each;
-        // even, as subsampled planes need.
         for (seed, dimensions) in [(2, 2), (6, 4), (16, 16), (18, 34), (40, 24)]
             .into_iter()
             .enumerate()
@@ -1799,9 +1775,6 @@ mod tests {
                 }
             }
         }
-        // An image whose rows are read as several parallel tasks, which
-        // takes `PARALLEL_SAMPLES` in the planes that are filled together:
-        // all of an interleaved image and one of a planar image.
         let together = match format.0 {
             PixelFormat::U8(layout) | PixelFormat::U16(layout) => match layout {
                 ChannelLayout::Yuv(ChromaSampling::Cs422 | ChromaSampling::Cs420)
@@ -1831,7 +1804,6 @@ mod tests {
             colour: true,
             alpha: false,
         };
-        // Rows read as one task, and as several.
         for (width, height) in [(8_u32, 4_u32), (400, 300)] {
             let layout = ImageLayout::new(width, height, &request).unwrap();
             let count = usize::try_from(width * height * 3).unwrap();

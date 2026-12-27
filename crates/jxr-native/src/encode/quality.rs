@@ -524,8 +524,6 @@ mod tests {
         [quantizers.dc, quantizers.low_pass, quantizers.high_pass]
     }
 
-    /// The parameters of every component and of alpha, each as DC,
-    /// low-pass, high-pass.
     fn parameters(quantization: &ResolvedQuantization) -> Vec<[u8; 3]> {
         quantization
             .colour
@@ -543,7 +541,6 @@ mod tests {
         [luma[0], luma[1], luma[2], chroma[0], chroma[1], chroma[2]]
     }
 
-    /// Formats of every kind the scale resolves differently.
     fn formats() -> Vec<PixelFormat> {
         use ChannelLayout::{Cmyk, Luma, NComponent, Rgb, Rgba, Yuv};
         vec![
@@ -583,9 +580,7 @@ mod tests {
                     "quality {quality} band {band}: {coarse} is finer than {fine} above it"
                 );
             }
-            // No two neighbours ask for the same coding.
             assert_ne!(coarser, finer, "quality {quality}");
-            // Overlap filtering only strengthens towards the bottom of the scale.
             assert!(
                 coarser.overlap as u8 >= finer.overlap as u8,
                 "quality {quality}"
@@ -610,7 +605,6 @@ mod tests {
                                  {fine:?}"
                             );
                         }
-                        // DC is never the coarsest band of a component.
                         assert!(coarse[0] <= coarse[1] && coarse[1] <= coarse[2]);
                     }
                     assert!(coarser.overlap as u8 >= finer.overlap as u8);
@@ -634,7 +628,6 @@ mod tests {
                 chroma.high_pass >= luma.high_pass,
                 "quality {quality} high-pass"
             );
-            // DC is never the coarsest band of a component.
             for component in [luma, chroma] {
                 assert!(component.dc <= component.low_pass, "quality {quality}");
             }
@@ -674,8 +667,6 @@ mod tests {
                 parameter
             );
         }
-        // Luma, alpha and every channel coded as stored share the primary's
-        // parameters; both chroma differences share theirs.
         for quality in [99, 75, 40, 3] {
             let rgba = at_quality(PixelFormat::U8(ChannelLayout::Rgba), quality);
             assert_eq!(rgba.alpha, rgba.component(0), "quality {quality}");
@@ -687,7 +678,6 @@ mod tests {
 
     #[test]
     fn a_deeper_range_scales_every_step_with_it() {
-        // Sixteen parameters double a step, from 16 up.
         for parameter in 16..=127 {
             assert_eq!(
                 scaled_parameter(parameter, 65_535).unwrap(),
@@ -958,7 +948,6 @@ mod tests {
             let has_alpha = source(format, &EncodeRequest::lossless()).alpha;
             let plain = resolve(format, &EncodeRequest::lossy(luma));
             assert_eq!(plain.colour, vec![luma; components], "{format:?}");
-            // A source without an alpha channel codes no alpha plane.
             let given = |quantizers| {
                 if has_alpha {
                     quantizers
@@ -1031,7 +1020,6 @@ mod tests {
         assert_eq!(overlap(&open(lossy), true), OverlapMode::One);
         let chroma = EncodeRequest::lossless().with_chroma_quantizers(EncodeQuantizers::uniform(9));
         assert_eq!(overlap(&open(chroma), true), OverlapMode::One);
-        // A quality of 100 set directly is the lossless request.
         let direct = EncodeRequest {
             quantization: EncodeQuantization::Quality(100),
             ..EncodeRequest::quality(50)

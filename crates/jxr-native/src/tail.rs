@@ -347,7 +347,6 @@ mod tests {
         );
         let all = PacketBand::coded(BandPresence::All);
         assert_eq!(all, [Dc, LowPass, HighPass, Flexbits]);
-        // A packet's place among its tile's packets is its band's.
         for (place, band) in all.iter().enumerate() {
             assert_eq!(band.index(), place);
         }
@@ -409,7 +408,6 @@ mod tests {
         let headers = parse_codestream_headers(&bytes).unwrap();
         let directory = CodestreamDirectory::parse(&bytes, &headers).unwrap();
         assert_eq!(directory.profiles, [profile]);
-        // Every entry was read: the tile data starts where the bytes end.
         assert_eq!(directory.tile_data_offset, bytes.len());
         directory.tile_offsets
     }
@@ -430,7 +428,6 @@ mod tests {
                 offsets[..entries],
                 "{bands:?}"
             );
-            // A spatial-mode tile is one packet whatever bands it codes.
             assert_eq!(
                 written_directory(false, bands_present, &offsets[..2]),
                 offsets[..2],

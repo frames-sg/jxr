@@ -303,8 +303,6 @@ mod tests {
             } else {
                 4
             };
-            // Runs of zero, of the full pattern, and of mixed values move the
-            // state through fixed-length, direct, and inverted code selection.
             let mut state = 99_u64;
             let patterns: Vec<u8> = (0..600)
                 .map(|index| {
@@ -357,7 +355,6 @@ mod tests {
             let count = joint_chroma_count(sampling);
             let positions = chroma_refinement_positions(sampling);
             assert_eq!(count, 2 * positions.len());
-            // The block holds every refined position of U and of V once.
             let mut slots: Vec<(usize, usize)> = (0..count)
                 .map(|index| joint_chroma_slot(index, sampling))
                 .collect();
@@ -373,7 +370,6 @@ mod tests {
             let mut write_vlc = AcVlcState::new();
             let mut read_vlc = AcVlcState::new();
             for round in 0..300_usize {
-                // Sparse and dense blocks, and now and then a large value.
                 let density = u64::try_from(1 + round % 4).unwrap();
                 let mut low = [[0_i32; 16]; 2];
                 for component in &mut low {

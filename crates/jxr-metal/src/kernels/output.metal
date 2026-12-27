@@ -248,7 +248,6 @@ inline int jxr_channel_sample(device const int *samples, constant JxrSamplePlane
     return converted[source_channel];
 }
 
-// Scaled alpha used to premultiply integer color channels, or zero when unused.
 inline int jxr_premultiply_alpha(device const int *samples, constant JxrSamplePlaneAbi *planes,
                                  uint x, uint y, thread const JxrOutputAbi &params,
                                  thread bool &overflow) {
@@ -277,7 +276,6 @@ inline uint jxr_output_index(JxrSurfacePlaneAbi surface, uint x, uint y, uint ch
     return surface.byte_offset + y * surface.row_stride_bytes + (x * surface.channels + channel) * bytes;
 }
 
-// Planar surfaces store one scaled sample per thread from their own plane.
 inline int jxr_planar_value(device const int *samples, constant JxrSamplePlaneAbi *planes,
                             uint2 gid, thread const JxrOutputAbi &params, thread bool &overflow) {
     uint source_plane = params.output_plane < 3u ? params.output_plane : params.alpha_plane;

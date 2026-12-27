@@ -65,7 +65,6 @@ fn decode_usage(file: &[u8], threads: usize) -> Usage {
 
 #[test]
 fn decoder_memory_goes_with_the_width_of_the_image() {
-    // The probe sees an allocation of a known size.
     let (block, usage) = measure(|| vec![0_u8; 1 << 20]);
     assert!(usage.peak_bytes >= block.len() && usage.peak_bytes < block.len() + 4096);
     drop(block);

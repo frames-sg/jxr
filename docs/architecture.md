@@ -16,66 +16,52 @@ stage or resource lifetime, not by arbitrary helper categories.
 
 1. `jxr-native` discovers raw or Annex-A ranges, parses headers and the tile
    directory, applies request limits, and builds a `PreparedPlan`.
-2. One reader, `tile_decode::dispatch::TileRows`, reads a tile a macroblock
-   row at a time in either packet layout and for every colour format. A
-   spatial-mode tile is one packet. A frequency-mode tile is a packet for
-   each band, and no band's syntax reads another band's adaptive state, so
-   the reader advances the DC, low-pass, high-pass and flexbits packets
-   together, a macroblock row of each in turn. An integrated alpha plane is
-   read after the primary plane at each position of each packet. Adaptive
-   entropy, scans, and DC/LP prediction remain raster-ordered inside each
-   tile; prediction reads the row being read and the row above it, so a
-   reader keeps a history of those two rows
-   (`MacroblockPosition::in_two_rows`, `end_history_row`) and nothing of the
-   rows before. HP direction is selected there, while the coefficient
-   operation is deferred to reconstruction.
-3. Coefficients are written once into packed macroblock-major storage with
-   structure-of-arrays metadata and one contiguous range per component.
-   Supported integrated alpha is appended as a distinct plane after the
-   primary components while sharing the packet walk. The storage holds
-   whatever rows its filler reads into it. `decode_tiles` runs every tile to
-   its end, in parallel, and fills an arena that holds the image:
-   `PreparedReconstruction` retains that handoff for an accelerator without
-   reparsing or re-running entropy work, and a reduced-resolution CPU decode
-   reconstructs from it. `BandDecoder` takes the tiles of each tile row down
-   the image together and fills the same layout with a band of a few
-   macroblock rows, for a decode that reconstructs each band before it reads
+2. `tile_decode::dispatch::TileRows` reads one macroblock row at a time for
+   every colour format and packet layout. Spatial mode has one packet per
+   tile. Frequency mode has one packet per band; DC, low-pass, high-pass, and
+   flexbits advance together without sharing adaptive state. Integrated alpha
+   follows the primary plane at each packet position.
+
+   Entropy state, scans, and DC/LP prediction stay raster-ordered within a
+   tile. Prediction needs only the current and preceding rows
+   (`MacroblockPosition::in_two_rows`, `end_history_row`). HP direction is
+   selected here; coefficient prediction waits for reconstruction.
+3. The reader writes coefficients once into packed macroblock-major storage,
+   with structure-of-arrays metadata and one contiguous range per component.
+   Integrated alpha appends a plane while sharing the packet walk.
+   `decode_tiles` fills a whole-image arena in parallel;
+   `PreparedReconstruction` retains it for accelerator or reduced CPU use
+   without parsing or entropy decoding again. `BandDecoder` uses the same
+   layout for a few macroblock rows, reconstructing each band before reading
    the next.
-4. A full-resolution CPU decode is a stream. `reconstruct::ComponentStrip`
-   takes the macroblock rows of one component in order: it applies HP
-   prediction through `jxr-math`, dequantizes, runs the first-level
-   transform and the overlap filter of that level over the block DC
-   coefficients, then the second-level transform and the overlap filter of
-   the samples. The filters reach across macroblock rows, so a row's
-   samples are finished a little after it arrives: two sample rows later
-   under overlap one, and a macroblock row and two sample rows later under
-   overlap two, whose low-pass-level filter reaches half a macroblock (one
-   row of block DC coefficients for subsampled chroma). At the bottom of
-   the image and of a hard tile nothing is held back. The plane traversals
-   are written for a strip of rows: `transform_rows`, `apply_overlap_rows`
-   and `apply_subsampled_first_overlap_rows` run the blocks and the windows
-   that lie wholly within the rows they are given, and a whole plane is the
-   strip that covers it: `reconstruct_luma` is the `ComponentStrip` given
-   every row and never released, a reduced decode filters its plane of
-   block DC coefficients as one strip, and the encoder's whole-plane
-   analysis is the `AnalysisStrip` given every row. `StripPlan` holds what a
-   plane's strip filters over, its filter regions and both levels' entries,
-   for the decoder's strips and the encoder's alike. Subsampled chroma is interpolated to full
-   resolution as its rows are finished (`ChromaStrip`), a 4:2:0 row once the
-   row below it is. Finished rows are colour-converted and packed straight
-   into the caller's output (`decode::output::OutputRows`) and then let go,
-   so a decode holds the coefficients of one band and a few sample rows of
-   each component, whatever the height of the image. A separate alpha image
-   is a second stream kept level with the first. A session-retained
-   capability token selects safe AVX2/NEON HP dequantization and common U8
-   stores, and on WebAssembly built with `simd128` the U8 stores alone
-   (`cpu::I32Vectors`): there the scalar dequantization, compiled for
-   `simd128`, is as fast as the vector form. Scalar math remains the oracle
-   and fallback. The transform and overlap lane kernels are written once
-   over a `Lane`: four blocks to a vector where the target has vectors, and
-   on a target without them, such as WebAssembly built without `simd128`,
-   one block at a time on one-sample lanes, which keep its samples in
-   registers where emulated vectors would pass them through memory.
+4. Full-resolution CPU decode streams each component through
+   `reconstruct::ComponentStrip`: HP prediction, dequantization, first-level
+   transform and overlap, then second-level transform and overlap. A row
+   finishes two sample rows after arrival under overlap one. Under overlap
+   two it finishes one macroblock row and two sample rows later because the
+   low-pass filter reaches half a macroblock (one block-DC row for
+   subsampled chroma). Image bottoms and hard-tile boundaries hold nothing
+   back.
+
+   `StripPlan` defines both levels' filter regions. `transform_rows`,
+   `apply_overlap_rows`, and `apply_subsampled_first_overlap_rows` process
+   only windows wholly inside a strip. A whole plane is the same operation
+   over one strip: `reconstruct_luma` retains every row, reduced decode
+   filters one block-DC plane, and whole-plane encode analysis gives every
+   row to `AnalysisStrip`.
+
+   `ChromaStrip` interpolates subsampled chroma as rows finish; 4:2:0 waits
+   for the row below. `decode::output::OutputRows` immediately converts and
+   packs finished rows, then releases them. Memory therefore holds one band
+   of coefficients and a few sample rows per component, independent of image
+   height. Separate alpha is a second stream kept level with the primary.
+
+   A session capability token selects safe AVX2/NEON HP dequantization and
+   common U8 stores. WebAssembly with `simd128` uses vector U8 stores but
+   scalar dequantization, which is as fast there. Scalar math remains the
+   oracle and fallback. Transform and overlap kernels use one `Lane`
+   implementation: four blocks per vector where supported, or one block on
+   one-sample lanes, including WebAssembly without `simd128`.
 
    Every stage that shares its work out, in the decoder and the encoder,
    hands the tasks to the executor (`executor::Executor`) of the
@@ -254,27 +240,19 @@ Encoding is the decode flow in reverse, and each stage is written as the exact
 inverse of the decoding stage it mirrors rather than as a second
 implementation of the format.
 
-The image passes through the first three stages as a stream down each
-component's plane (`encode::bands`), the decode stream run backwards: the
-source is read a few macroblock rows at a time straight into the rows each
-component's `AnalysisStrip` holds, each stage runs as far as the rows taken
-in allow, and a macroblock row is quantized and entropy coded once the
-filters that reach across macroblock rows have finished it. A strip then
-lets the row go and keeps only the rows its filters wait on, so every
-sample is read, converted, filtered and transformed once, no stage holds a
-whole-image plane of samples or of coefficients, and an encode's working
-memory follows the image's width and not its height. On one thread the
-source is read seven macroblock rows at a time and each macroblock row is
-quantized and coded on its own. With threads the rows go in bands: the
-tiles a band reaches are coded in parallel while the samples of the next
-band are read, filtered and transformed, and those are then quantized into
-the coefficients the coded band leaves. Bands are admitted by the rule a
-decode's strips are (`executor::admitted`), against the same 256 MiB, at
-what a band's samples and coefficients take: an image that fits is one
-band, which is then the whole-image encoder exactly, and a larger one is
-cut at tile rows, at least two to a band. Bands change nothing in the
-output: every band height and thread count codes the same coefficients,
-and the same packets.
+`encode::bands` streams the first three stages down each component plane,
+reversing the decode flow. `AnalysisStrip` reads a few macroblock rows,
+advances each stage as far as dependencies allow, and releases a row after
+quantization and entropy coding. Every sample is read, converted, filtered,
+and transformed once. No stage retains a whole-image sample or coefficient
+plane, so working memory follows image width rather than height.
+
+On one thread, seven macroblock rows are read and rows are quantized and coded
+individually. With threads, tiles from one band run in parallel while the next
+band is read, filtered, and transformed. `executor::admitted` applies the same
+256 MiB bound as decode strips to the band's samples and coefficients. An image
+that fits uses one band; larger images split at tile rows, at least two rows per
+band. Band height and thread count do not change coefficients or packets.
 
 1. `encode::input` is the output stage run backwards and defines no format
    of its own. The container pixel-format table gives a source format's

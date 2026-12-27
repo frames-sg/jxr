@@ -284,7 +284,6 @@ impl<'a> Encoder<'a> {
     /// Append the primary codestream to `output`: the colour image, with
     /// the alpha channel as an integrated plane when it is coded so.
     fn write_primary(&self, output: &mut Vec<u8>) -> Result<(), JxrError> {
-        // Check all planes once, including any alpha codestream written later.
         check_sample_depth(self.image)?;
         let quantization = &self.quantization;
         let scaled = self.scaling();
@@ -563,7 +562,6 @@ fn quantizer_steps(
     .map_err(|_| JxrError::arithmetic("encode quantizer step"))
 }
 
-/// The header of a plane of `components` components coded in `colour`.
 fn plane_header(
     colour: ColorFormat,
     components: usize,
@@ -782,8 +780,6 @@ mod tests {
         requests
     }
 
-    /// The file `image` encodes to under `request` with `cpu`, in bands of
-    /// `rows` macroblock rows.
     fn encode_in_bands(
         image: &SourceImage<'_>,
         request: &EncodeRequest,
@@ -797,8 +793,6 @@ mod tests {
 
     #[test]
     fn every_band_height_writes_the_file_of_the_whole_image() {
-        // Odd sizes, alpha in both modes, planar chroma, and four
-        // components, each several macroblock rows tall.
         let formats = [
             (PixelFormat::U8(ChannelLayout::Rgb), 45, 83, false),
             (PixelFormat::U8(ChannelLayout::Bgra), 50, 71, true),
@@ -814,7 +808,6 @@ mod tests {
         let cpu = CpuCapabilities::detect();
         let mut cases = 0;
         for (seed, (format, width, height, premultiplied)) in (1..).zip(formats) {
-            // Planar 4:2:0 is a full plane and two quarter ones.
             let planes = if format.channel_count() == 3
                 && matches!(format, PixelFormat::U8(ChannelLayout::Yuv(_)))
             {
@@ -846,7 +839,6 @@ mod tests {
                             "{format:?} {width}x{height} {request:?} in bands of {rows}"
                         );
                     }
-                    // One thread codes a band a macroblock row at a time.
                     for rows in [2, usize::MAX] {
                         let banded =
                             encode_in_bands(&image, &request, cpu.on_calling_thread(), rows)
@@ -861,8 +853,6 @@ mod tests {
                 }
             }
         }
-        // Every request codes every source but a few that the format or
-        // geometry refuses.
         assert!(cases >= 50, "{cases} cases coded");
     }
 }

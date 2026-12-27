@@ -1,8 +1,7 @@
 # Contributing to JXR
 
-Bug reports, documentation improvements, and focused fixes are welcome. Start
-with the [support boundary](docs/support.md) and [architecture](docs/architecture.md)
-to see which formats and stages the project implements.
+Read the [support boundary](docs/support.md) and
+[architecture](docs/architecture.md) before changing format or stage behavior.
 
 ## Local development
 

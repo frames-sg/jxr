@@ -219,7 +219,6 @@ mod tests {
         for (value, band) in (1..).zip(BANDS) {
             packets.band(band).unwrap().write_bits(value, 4);
         }
-        // Start code, arbitrary byte, the trim, then the bands interleaved.
         assert_eq!(
             packets.finish(&mut Vec::new()),
             [vec![0, 0, 1, 0, 0x51, 0x23, 0x40]]
@@ -244,7 +243,6 @@ mod tests {
             for (value, band) in (1..).zip(BANDS).take(count) {
                 packets.band(band).unwrap().write_bits(value, 4);
             }
-            // A band the image does not code has no packet to write to.
             for band in BANDS.into_iter().skip(count) {
                 assert_eq!(
                     packets.band(band).unwrap_err(),
@@ -254,7 +252,6 @@ mod tests {
             let packets = packets.finish(&mut Vec::new());
             assert_eq!(packets.len(), count, "{bands:?}");
             for (value, packet) in (1_u8..).zip(&packets) {
-                // Only the flexbits packet carries the trim.
                 let expected = if value == 4 {
                     vec![0, 0, 1, 0, 0x54]
                 } else {
@@ -285,7 +282,6 @@ mod tests {
                 packets.band(PacketBand::Dc).unwrap().write_bits(byte, 8);
             }
             let [packet] = <[Vec<u8>; 1]>::try_from(packets.finish(&mut buffers)).unwrap();
-            // Start code and arbitrary byte, then the payload.
             assert_eq!(packet.len(), payload + 4);
             assert_eq!(packet[..4], [0, 0, 1, 0]);
             assert!(
@@ -294,7 +290,6 @@ mod tests {
                     .zip((0..251_u8).cycle())
                     .all(|(byte, expected)| *byte == expected)
             );
-            // Either way the packet holds no spare storage.
             assert_eq!(packet.capacity(), packet.len());
             assert_eq!(buffers.len(), usize::from(retained), "{payload} bytes");
             assert!(

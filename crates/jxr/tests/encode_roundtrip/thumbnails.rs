@@ -526,7 +526,6 @@ fn reduced_decodes_need_the_frequency_layout_and_the_bands_of_their_resolution()
     let all = encode_gray(&pixels, width, height, &request);
     assert_eq!(reduced(&all, DecodeScale::Quarter), Ok((10, 6)));
     assert_eq!(reduced(&all, DecodeScale::Sixteenth), Ok((3, 2)));
-    // A quarter of the size takes the low-pass band.
     let request = request.with_bands(BandPresence::DcOnly);
     let dc_only = encode_gray(&pixels, width, height, &request);
     assert_eq!(

@@ -132,7 +132,6 @@ pub fn synthetic_samples(
             value.to_be_bytes()[0]
         })),
         PixelFormat::U16(_) => DecodedSamples::U16(planes(planar, size, channels, |value| value)),
-        // Linear light from zero to one.
         PixelFormat::F32(_) => DecodedSamples::F32(planes(planar, size, channels, |value| {
             f32::from(value) / 65_535.0
         })),
@@ -161,9 +160,9 @@ fn planes<T>(
 }
 
 /// Appends interleaved 16-bit samples of `channels` channels to `values`,
-/// each converted by `convert`. Each channel is a sum
-/// of triangle waves whose amplitude falls with their period, along the
-/// axes and both diagonals, under noise of about one percent of the range:
+/// each converted by `convert`. Each channel is a sum of triangle waves at
+/// several scales, along the axes and both diagonals, under noise of about one
+/// percent of the range:
 /// detail at every scale, as a photograph has, and channels that correlate
 /// without repeating one another.
 fn field<T>(
@@ -195,8 +194,8 @@ fn field<T>(
                     .wrapping_mul(6_364_136_223_846_793_005)
                     .wrapping_add(1_442_695_040_888_963_407);
                 let noise = usize::try_from(state >> 54).unwrap_or(0);
-                // Each octave runs along its own direction, shifted per
-                // channel so no channel is a copy of another.
+                // Several directions are offset per channel, and the noise
+                // differs between channels.
                 let positions = [
                     x + 97 * channel,
                     y + 53 * channel,

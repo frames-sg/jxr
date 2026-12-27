@@ -133,7 +133,6 @@ fn every_rgb_storage_can_be_coded_with_subsampled_chroma() {
             ),
         ),
         (
-            // Green has one more bit than red and blue.
             PixelFormat::Rgb565,
             DecodedSamples::Rgb565(
                 noise()
@@ -215,7 +214,6 @@ fn subsampled_chroma_shrinks_a_lossy_colour_file_and_keeps_luma_detail() {
         assert!(file.len() < previous, "{sampling:?}: {} bytes", file.len());
         previous = file.len();
         let decoded = decode_as(&file, rgb);
-        // Green is mostly luma, which is coded as before.
         let green = |pixels: &[u8]| {
             pixels
                 .iter()
@@ -420,8 +418,6 @@ fn yuv_formats_round_trip_losslessly_in_both_packet_layouts() {
                             let (file, decoded) =
                                 recode_yuv((width, height), format, bits, &source, &request);
                             assert_eq!(decoded.samples, source, "{case}");
-                            // Planes are returned as they were given: tight and
-                            // one after another.
                             let planes = if subsampled {
                                 usize::from(layout.channel_count())
                             } else {
@@ -534,7 +530,6 @@ fn lossy_yuv_stays_close_and_shrinks_at_every_sampling() {
             .sum();
         let error = total / f64::from(range) / f64::from(u32::try_from(a.len()).unwrap());
         assert!(error < 0.05, "{format:?} {bits} bits: error {error}");
-        // Ten-bit samples stay within their range.
         assert!(
             b.iter().all(|&sample| sample <= range),
             "{format:?} {bits} bits"
@@ -546,7 +541,6 @@ fn lossy_yuv_stays_close_and_shrinks_at_every_sampling() {
 fn full_resolution_yuv_can_be_coded_with_subsampled_chroma() {
     let (width, height) = (96_u32, 70_u32);
     for sampling in SUBSAMPLINGS {
-        // Noise luma with constant chroma, which decimation keeps exactly.
         let flat: Vec<u8> = gray_image(width, height, 12)
             .into_iter()
             .flat_map(|luma| [luma, 90, 200])
@@ -623,8 +617,6 @@ fn planes_may_be_separated_and_their_rows_padded() {
             encode(&reference, &request).unwrap(),
             "{format:?}"
         );
-        // A plane that runs past the samples is rejected, as is a plane
-        // list of the wrong length or one given for an interleaved image.
         let mut beyond = planes;
         beyond[0].offset += 4;
         assert!(matches!(
@@ -679,7 +671,6 @@ fn ten_bit_samples_are_declared_and_must_fit_their_depth() {
         unreachable!()
     };
     let image = SourceImage::new(width, height, format, SourceSamples::U16(samples)).unwrap();
-    // The same storage is a sixteen-bit image unless it says otherwise.
     let wide = encode(&image, &EncodeRequest::lossless()).unwrap();
     assert_eq!(declared_format(&wide).bit_depth, AnnexABitDepth::U16);
     let narrow = encode(
@@ -688,7 +679,6 @@ fn ten_bit_samples_are_declared_and_must_fit_their_depth() {
     )
     .unwrap();
     assert_eq!(declared_format(&narrow).bit_depth, AnnexABitDepth::U10);
-    // One sample beyond ten bits is refused, not clipped.
     let mut beyond = samples.clone();
     beyond[size(width) * size(height) + 3] = 1024;
     let image = SourceImage::new(width, height, format, SourceSamples::U16(&beyond))
@@ -722,7 +712,6 @@ fn ten_bit_samples_are_declared_and_must_fit_their_depth() {
             "{format:?} at {bits} bits"
         );
     }
-    // Only 16-bit unsigned storage holds narrower samples.
     let bytes = [0_u8; 64];
     let image = SourceImage::new(4, 4, GRAY8, SourceSamples::U8(&bytes)).unwrap();
     assert_eq!(
@@ -760,11 +749,7 @@ fn chroma_centering_of_a_subsampled_source_is_declared_as_given() {
             centering,
             "{format:?}"
         );
-        // The codes describe the samples and do not change them.
         let decoded = view.decoder().decode(&DecodeRequest::new(format)).unwrap();
         assert_eq!(decoded.samples, source, "{format:?} {centering:?}");
     }
 }
-
-// Frequency-mode codestreams: one packet for each band of a tile instead of
-// one packet for the tile.

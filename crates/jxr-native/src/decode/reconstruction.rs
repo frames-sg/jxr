@@ -368,7 +368,6 @@ impl<'a> Band<'a> {
                 .filter(|&local| local != UNFILLED)
                 .ok_or_else(|| JxrError::arithmetic("macroblock position"))?;
         }
-        // As many distinct positions as there are places: every one filled.
         Ok(Self {
             arena,
             rows,
@@ -728,7 +727,6 @@ mod tests {
                     reused.high_pass[..block_count * 16],
                     fresh.high_pass[..block_count * 16]
                 );
-                // Element zero of each high-pass block is left zero.
                 assert!(fresh.high_pass.iter().step_by(16).all(|&value| value == 0));
             }
         }

@@ -347,7 +347,6 @@ mod tests {
                 );
             }
         }
-        // A format without alpha has no premultiplied declaration.
         assert!(annex_a_format_for(PixelFormat::U8(ChannelLayout::Rgb), PREMULTIPLIED).is_none());
     }
 
@@ -395,7 +394,6 @@ mod tests {
             assert_eq!(descriptor.family, AnnexAPixelFamily::Cmyk { direct });
             assert_eq!(native_pixel_format(&descriptor), Some(format));
         }
-        // The choice affects CMYK alone.
         let rgb = PixelFormat::U8(ChannelLayout::Rgb);
         let direct = FormatDeclaration {
             cmyk_direct: true,

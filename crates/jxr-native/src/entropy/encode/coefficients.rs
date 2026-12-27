@@ -477,7 +477,6 @@ mod tests {
             let mut read_scan = AdaptiveLpScan::new();
             for (index, block) in blocks.iter().enumerate() {
                 let mut decoded = [0_i32; 16];
-                // Positions before the start location are not part of the block.
                 for &position in &read_scan.order()[..usize::from(start)] {
                     decoded[usize::from(position)] = block[usize::from(position)];
                 }

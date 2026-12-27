@@ -163,7 +163,6 @@ mod tests {
             let fields = ten.map(|value| i32::try_from(value).unwrap());
             assert_eq!(unpack_rgb101010(pack_rgb101010(ten)), fields);
         }
-        // Red is the highest field of every word.
         assert_eq!(pack_rgb555([1, 0, 0]), 1 << 10);
         assert_eq!(pack_rgb565([1, 0, 0]), 1 << 11);
         assert_eq!(pack_rgb101010([1, 0, 0]), 1 << 20);

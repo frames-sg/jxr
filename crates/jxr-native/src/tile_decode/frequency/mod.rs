@@ -635,10 +635,8 @@ mod tests {
             trim_present: false,
         };
         let mut source = Vec::new();
-        // One macroblock row of DC where the tile has two.
         let dc = append(&mut source, &dc_packet()[..5]);
         let low_pass = append(&mut source, &low_pass_packet());
-        // A high-pass packet with a start code that is not one.
         let high_pass = append(&mut source, &[0, 0, 2, 0x5a, 0, 0]);
         let ranges = FrequencyPacketRanges {
             dc,

@@ -111,7 +111,6 @@ pub fn reference_bytes(decoded: &[u8], format: OracleFormat) -> Vec<u8> {
     } else {
         planar_bytes(decoded, format.pixel_format)
     };
-    // One storage element of the fill: its low byte for eight-bit samples.
     let wide = format.trailing_fill.to_ne_bytes();
     let narrow = [format.trailing_fill.to_le_bytes()[0]];
     let fill: &[u8] = if format.pixel_format.storage_kind().element_bytes() == 1 {
@@ -294,7 +293,6 @@ mod tests {
             reference_bytes(&interleaved, format),
             [1, 6, 2, 7, 3, 8, 4, 9, 5, 10]
         );
-        // A separately decoded alpha image leaves three planes unfilled.
         format.trailing_planes = 3;
         assert_eq!(
             reference_bytes(&interleaved, format),
@@ -326,7 +324,6 @@ mod tests {
     fn subsampled_yuv_keeps_its_planes_and_gains_neutral_chroma_after_alpha() {
         use jxr::ChromaSampling;
 
-        // A 4 x 2 image: eight Y, two U, two V, and eight alpha samples.
         let decoded: Vec<u8> = (1..=20).collect();
         let mut format = OracleFormat {
             pixel_format: PixelFormat::U8(ChannelLayout::Yuva(ChromaSampling::Cs420)),
@@ -342,7 +339,6 @@ mod tests {
             reference_alpha_bytes(&decoded, format),
             (13..=20).collect::<Vec<u8>>()
         );
-        // Separate alpha is followed by a plane for each chroma channel.
         format.trailing_planes = 2;
         let mut expected = decoded.clone();
         expected.extend([0x80; 4]);
@@ -351,7 +347,6 @@ mod tests {
             reference_alpha_bytes(&expected, format),
             (13..=20).collect::<Vec<u8>>()
         );
-        // 4:2:2 chroma keeps every row: four samples a plane.
         format.pixel_format = PixelFormat::U8(ChannelLayout::Yuva(ChromaSampling::Cs422));
         let decoded: Vec<u8> = (1..=24).collect();
         assert_eq!(reference_bytes(&decoded, format).len(), 24 + 8);
@@ -365,7 +360,6 @@ mod tests {
     fn full_resolution_yuv_is_gathered_into_planes_with_sixteen_bit_fill() {
         use jxr::ChromaSampling;
 
-        // Two pixels of Y, U, V, alpha in sixteen-bit elements.
         let interleaved: Vec<u8> = (0..16).collect();
         let format = OracleFormat {
             pixel_format: PixelFormat::U16(ChannelLayout::Yuva(ChromaSampling::Cs444)),
@@ -395,7 +389,6 @@ mod tests {
             ),
             [1, 11, 2, 12, 3, 13, 4, 14]
         );
-        // Sixteen-bit samples move as whole elements.
         let interleaved: Vec<u8> = (0..16).collect();
         assert_eq!(
             planar_bytes(&interleaved, PixelFormat::U16(ChannelLayout::Cmyk)),

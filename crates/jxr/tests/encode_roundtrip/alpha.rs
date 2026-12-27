@@ -128,7 +128,6 @@ fn alpha_formats_round_trip_losslessly_in_both_packet_and_alpha_modes() {
                         assert!(!alpha.scaled && !view.info().primary.scaled, "{case}");
                         let declared = declared_format(&file);
                         assert!(declared.alpha && !declared.premultiplied_alpha, "{case}");
-                        // A separate alpha image is laid out as its colour image is.
                         assert_eq!(
                             declared_layouts(&file),
                             (packet_mode, Some(packet_mode)),
@@ -189,7 +188,6 @@ fn the_alpha_mode_decides_how_many_codestreams_an_image_takes() {
     let source = multichannel_samples(width, height, 4, false, 139);
     let image = SourceImage::new(width, height, format, SourceSamples::from(&source)).unwrap();
 
-    // Separate alpha, the default, is a second Y-only codestream.
     let separate = EncodeRequest::lossless();
     assert_eq!(separate.alpha_mode, AlphaMode::Separate);
     let encoded = encode_codestreams(&image, &separate).unwrap();
@@ -197,26 +195,21 @@ fn the_alpha_mode_decides_how_many_codestreams_an_image_takes() {
     let alpha_info = JxrView::parse(alpha).unwrap().info().clone();
     assert_eq!(alpha_info.primary.color_format, ColorFormat::Luma);
     assert_eq!(alpha_info.alpha_mode, AlphaMode::None);
-    // Without an alpha plane the colour image keeps the profile its colour
-    // channels alone need, and its alpha image is an ordinary gray one.
     let primary_info = JxrView::parse(&encoded.primary).unwrap().info().clone();
     assert_eq!(primary_info.alpha_mode, AlphaMode::None);
     assert_eq!(primary_info.profile, Some(Profile::Baseline));
     assert_eq!(alpha_info.profile, Some(Profile::Baseline));
-    // The file is the container written from exactly those codestreams.
     let options =
         AnnexAWriteOptions::new(width, height, encoded.pixel_format).with_separate_alpha(alpha);
     assert_eq!(
         write_annex_a(&encoded.primary, &options).unwrap(),
         encode(&image, &separate).unwrap()
     );
-    // One codestream cannot hold it.
     assert_eq!(
         encode_codestream(&image, &separate).unwrap_err().kind,
         JxrErrorKind::InvalidRequest
     );
 
-    // Integrated alpha is one codestream, which needs the Main profile.
     let integrated = EncodeRequest::lossless().with_alpha_mode(AlphaMode::Integrated);
     let encoded = encode_codestreams(&image, &integrated).unwrap();
     assert!(encoded.alpha.is_none());
@@ -227,7 +220,6 @@ fn the_alpha_mode_decides_how_many_codestreams_an_image_takes() {
     let info = JxrView::parse(&encoded.primary).unwrap().info().clone();
     assert_eq!(info.alpha_mode, AlphaMode::Integrated);
     assert_eq!(info.profile, Some(Profile::Main));
-    // The raw codestream decodes with its alpha, without a container.
     let decoded = JxrView::parse(&encoded.primary)
         .unwrap()
         .decoder()
@@ -235,7 +227,6 @@ fn the_alpha_mode_decides_how_many_codestreams_an_image_takes() {
         .unwrap();
     assert_eq!(decoded.samples, source);
 
-    // The alpha channel is part of the pixel format and is never dropped.
     let none = EncodeRequest::lossless().with_alpha_mode(AlphaMode::None);
     for error in [
         encode(&image, &none).unwrap_err(),
@@ -264,7 +255,6 @@ fn sources_without_alpha_ignore_the_alpha_options() {
                 .alpha
                 .is_none()
         );
-        // The colour components stay unscaled whatever alpha would use.
         assert!(request.colour_is_lossless() && !request.is_lossless());
     }
 }
@@ -308,8 +298,6 @@ fn premultiplied_sources_are_declared_and_reported_premultiplied() {
                     premultiplied,
                     "{case}"
                 );
-                // The samples are coded as given: nothing is multiplied or
-                // divided on the way in or out.
                 let decoded = view.decoder().decode(&DecodeRequest::new(format)).unwrap();
                 assert_eq!(decoded.samples, source, "{case}");
                 assert_eq!(decoded.info.premultiplied_alpha, premultiplied, "{case}");
@@ -321,7 +309,6 @@ fn premultiplied_sources_are_declared_and_reported_premultiplied() {
 #[test]
 fn premultiplied_declarations_need_alpha_and_a_container_format() {
     let pixels = [0_u8; 4 * 4 * 5];
-    // Only a format with an alpha channel can be premultiplied.
     let rgb = PixelFormat::U8(ChannelLayout::Rgb);
     let error = SourceImage::new(4, 4, rgb, SourceSamples::U8(&pixels))
         .unwrap()
@@ -359,8 +346,6 @@ fn premultiplied_declarations_need_alpha_and_a_container_format() {
     }
 }
 
-/// The colour channels and the alpha channel of interleaved samples whose
-/// pixels end with alpha.
 fn split_alpha(samples: &DecodedSamples, channels: usize) -> (Vec<u32>, Vec<u32>) {
     let mut colour = Vec::new();
     let mut alpha = Vec::new();
@@ -397,8 +382,6 @@ fn alpha_quantizers_are_independent_of_the_colour_quantizers() {
         let lossy = EncodeQuantizers::uniform(if sixteen_bit { 96 } else { 40 });
         for mode in ALPHA_MODES {
             let case = format!("{format:?} {mode:?}");
-            // Lossless alpha under lossy colour: only the alpha plane is
-            // unscaled, and it alone is exact.
             let request = EncodeRequest::lossy(lossy)
                 .with_alpha_quantizers(EncodeQuantizers::LOSSLESS)
                 .with_alpha_mode(mode);
@@ -411,7 +394,6 @@ fn alpha_quantizers_are_independent_of_the_colour_quantizers() {
             assert!(info.primary.scaled, "{case}");
             assert!(!info.alpha.unwrap().scaled, "{case}");
 
-            // The reverse: exact colour beside quantized alpha.
             let request = EncodeRequest::lossless()
                 .with_alpha_quantizers(lossy)
                 .with_alpha_mode(mode);
@@ -424,7 +406,6 @@ fn alpha_quantizers_are_independent_of_the_colour_quantizers() {
             assert!(!info.primary.scaled, "{case}");
             assert!(info.alpha.unwrap().scaled, "{case}");
 
-            // By default alpha takes the luma quantizers.
             let request = EncodeRequest::lossy(lossy).with_alpha_mode(mode);
             let (_, decoded) = recode(width, height, format, &source, &request);
             let (_, alpha) = split_alpha(&decoded, channels);
@@ -518,7 +499,6 @@ fn trimmed_flexbits_reach_alpha_only_as_a_separate_image() {
     let source = multichannel_samples(width, height, 4, false, 167);
     let image = SourceImage::new(width, height, format, SourceSamples::from(&source)).unwrap();
     let trimmed = EncodeRequest::lossless().with_trim_flexbits(3);
-    // Each image of a separate-alpha file trims its own flexbits.
     let (file, decoded) = recode(width, height, format, &source, &trimmed);
     let error = relative_error(&source, &decoded);
     assert!(error > 0.0 && error < 0.02, "error {error}");
@@ -535,10 +515,8 @@ fn trimmed_flexbits_reach_alpha_only_as_a_separate_image() {
         encode_codestream(&image, &integrated).unwrap_err().kind,
         JxrErrorKind::Unsupported
     );
-    // A trim the band set never applies is no trim at all.
     let without_flexbits = integrated.with_bands(BandPresence::NoFlexbits);
     assert!(encode(&image, &without_flexbits).is_ok());
-    // Sources without alpha are unaffected by the alpha mode.
     let rgb = PixelFormat::U8(ChannelLayout::Rgb);
     let pixels = colour_image(width, height, 3, 173);
     let image = SourceImage::new(width, height, rgb, SourceSamples::U8(&pixels)).unwrap();

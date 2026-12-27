@@ -26,7 +26,6 @@ use jxr_test_support::synthetic_samples;
 #[global_allocator]
 static ALLOCATOR: CountingAllocator = CountingAllocator;
 
-/// One measured workload.
 struct Case {
     name: &'static str,
     format: PixelFormat,
@@ -157,7 +156,6 @@ fn report_encode_memory() {
         let (file, usage) = measure(|| jxr::encode(&image, &case.request).unwrap());
         let working = usage.peak_bytes.saturating_sub(file.len());
         let pixels = u64::from(width) * u64::from(height);
-        // Hundredths of a byte per pixel.
         let per_pixel = u64::try_from(working).unwrap() * 100 / pixels;
         println!(
             "{} | {} | {} | {} | {}.{:02}",

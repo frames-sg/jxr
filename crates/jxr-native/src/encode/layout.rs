@@ -377,8 +377,6 @@ mod tests {
                 "colour {output_color_format} with alpha"
             );
         }
-        // Three eight-bit channels of 1024 x 1024 samples fit the level 4
-        // sample buffer; the alpha channel is a fourth and does not.
         let request = EncodeRequest::lossless().with_max_tile_macroblocks(32);
         let layout = ImageLayout::new(1024, 1024, &request).unwrap();
         let (image, plane) = headers(7, 3, false);
@@ -390,21 +388,15 @@ mod tests {
 
     #[test]
     fn level_limits_include_the_image_edge_but_exclude_the_tile_edge() {
-        // A 1024-sample image fits level 4 only when no tile spans all of it.
         assert_eq!(declared_level(1024, 16, 32), 4);
         assert_eq!(declared_level(1024, 16, 64), 8);
         assert_eq!(declared_level(1025, 16, 32), 8);
-        // Sixteen tiles per axis is the level 4 limit; seventeen is not.
         assert_eq!(declared_level(1024, 16, 4), 4);
         assert_eq!(declared_level(1024, 16, 3), 8);
-        // The default tile size keeps tiles under 4096 samples, so only the
-        // image size and sample buffer decide the level of a large image.
         let default = EncodeRequest::DEFAULT_MAX_TILE_MACROBLOCKS;
         assert_eq!(declared_level(8192, 16, default), 32);
         assert_eq!(declared_level(65536, 16, default), 128);
         assert_eq!(declared_level(65537, 16, default), 255);
-        // 1024 x 1024 gray fits level 4; four times the samples needs level 8
-        // for both its edge and its sample buffer.
         assert_eq!(declared_level(1024, 1024, 32), 4);
         assert_eq!(declared_level(2048, 2048, 32), 8);
     }
@@ -421,13 +413,11 @@ mod tests {
                 .tiles()
                 .len()
         };
-        // An image no larger than a default tile is one tile.
         let edge = u32::from(default) * MACROBLOCK_SAMPLES;
         assert_eq!(tiles(edge, edge, default), 1);
         assert_eq!(tiles(edge + 1, edge, default), 2);
         assert_eq!(tiles(4000, 3000, default), 48);
         assert_eq!(tiles(4000, 3000, largest), 1);
-        // More, smaller tiles never need a higher level than the fewest.
         for width in [
             1, 16, 512, 513, 1024, 1025, 2048, 4096, 8192, 16_384, 65_536,
         ] {
@@ -447,7 +437,6 @@ mod tests {
         let layout = ImageLayout::new(37, 21, &request).unwrap();
         assert_eq!((layout.macroblocks_x, layout.macroblocks_y), (3, 2));
         assert_eq!(layout.plane_dimensions().unwrap(), (48, 32));
-        // The header infers the padding to the planes' edges.
         assert_eq!(crate::header::inferred_margin(37), 48 - 37);
         assert_eq!(crate::header::inferred_margin(21), 32 - 21);
         assert_eq!(

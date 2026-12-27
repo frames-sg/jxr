@@ -1,9 +1,6 @@
 # CUDA reconstruction backend
 
-## Repository-grounded architecture audit
-
-The implementation boundary follows the ownership already established by the
-workspace:
+## Ownership
 
 - `jxr-core` owns `DecodeRequest`, backend request/result reporting,
   `PreparedPlan`, macroblock-major `CoefficientArena`, typed output contracts,

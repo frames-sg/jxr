@@ -281,7 +281,6 @@ mod tests {
                 (PredictionMode::FromTop, HighpassPrediction::FromTop),
             ] {
                 let mut decoded = residuals(&actual, mode, 0, geometry).unwrap();
-                // A predicted direction changes the residuals it predicts.
                 assert_eq!(decoded != actual, mode != PredictionMode::None);
                 predict(&mut decoded, direction, geometry);
                 assert_eq!(decoded, actual, "{geometry:?} {mode:?}");
@@ -400,7 +399,6 @@ mod tests {
             .unwrap();
             let [bytes] = <[Vec<u8>; 1]>::try_from(packets.finish(&mut Vec::new())).unwrap();
             let mut reader = PacketBitReader::new(&bytes);
-            // Start code and arbitrary byte.
             assert_eq!(reader.read_bits(32).unwrap(), 0x100);
             let mut vlc = AcVlcState::new();
             let mut scan = AdaptiveHpScan::new();

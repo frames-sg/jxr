@@ -329,8 +329,6 @@ mod tests {
                     0
                 }
             });
-            // What a reader holding the same scan is told, coefficient by
-            // coefficient in coded order.
             let order = read.order;
             let block = written.scan(&input, start).unwrap();
             let mut expected = 0_u16;
@@ -344,7 +342,6 @@ mod tests {
                 }
             }
             assert_eq!(block.occupied(), expected);
-            // The reader put every coefficient back where the writer read it.
             for index in start..16 {
                 let position = usize::from(order[usize::from(index)]);
                 assert_eq!(output[position], input[position]);
@@ -356,7 +353,6 @@ mod tests {
     #[test]
     fn totals_reset_preserves_adapted_order() {
         let mut scan = AdaptiveLpScan::new();
-        // The third coefficient at scan index two overtakes index one.
         for _ in 0..3 {
             scan.place(&mut [0; 16], 2, 1).unwrap();
         }

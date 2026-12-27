@@ -346,8 +346,6 @@ fn alpha_quantizer_requests() -> Vec<(String, EncodeRequest)> {
                 .with_alpha_quantizers(lossy)
                 .with_bitstream_mode(BitstreamMode::Frequency),
         ),
-        // A quality resolves the colour planes and leaves the alpha plane
-        // its own quantizers.
         (
             "quality=60 alpha lossless".to_owned(),
             EncodeRequest::quality(60).with_alpha_quantizers(EncodeQuantizers::LOSSLESS),
@@ -355,7 +353,6 @@ fn alpha_quantizer_requests() -> Vec<(String, EncodeRequest)> {
     ]
 }
 
-/// Whether `format` is one the container can declare as CMYK or CMYKDIRECT.
 const fn is_cmyk(format: PixelFormat) -> bool {
     matches!(
         format,
@@ -407,16 +404,12 @@ fn request_matrix() -> Vec<(String, EncodeRequest)> {
             EncodeRequest::lossless().with_trim_flexbits(trim),
         ));
     }
-    // The ends of the quality scale and one point on each of its segments:
-    // every overlap mode, relieved DC, and quantizers up to 128.
     for quality in [99, 92, 75, 40, 5, 0] {
         requests.push((
             format!("quality={quality}"),
             EncodeRequest::quality(quality),
         ));
     }
-    // What a quality leaves to the request: quantizers given for part of
-    // the image, and an overlap mode the image may not be able to take.
     requests.push((
         "quality=60 chroma qp=40".to_owned(),
         EncodeRequest::quality(60).with_chroma_quantizers(EncodeQuantizers::uniform(40)),
@@ -519,7 +512,6 @@ enum Outcome {
 }
 
 impl Source {
-    /// The image as the encoder borrows it.
     fn image(&self) -> Result<SourceImage<'_>, JxrError> {
         let image = SourceImage::new(
             self.width,

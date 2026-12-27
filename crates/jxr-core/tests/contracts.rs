@@ -248,7 +248,6 @@ fn planar_source_images_locate_every_plane_inside_their_samples() {
             assert_eq!(image.plane_dimensions(1), chroma);
             assert_eq!(image.plane_dimensions(2), chroma);
             assert_eq!(image.plane_dimensions(3), (8, 6));
-            // Tight planes follow one another: Y, U, V, alpha.
             let chroma_samples = (chroma.0 * chroma.1) as usize;
             let located = image.planes.unwrap();
             let offsets = [0, 48, 48 + chroma_samples, 48 + 2 * chroma_samples];
@@ -263,7 +262,6 @@ fn planar_source_images_locate_every_plane_inside_their_samples() {
                     "{layout:?} plane {plane}"
                 );
             }
-            // One sample short of the last plane is too few.
             assert_eq!(
                 SourceImage::new(8, 6, format, SourceSamples::U8(&samples[..count - 1]))
                     .unwrap_err()
@@ -273,21 +271,18 @@ fn planar_source_images_locate_every_plane_inside_their_samples() {
                     available: count - 1,
                 }
             );
-            // A stride shorter than its plane's rows is rejected.
             let mut narrow = located;
             narrow[1].row_stride = 3;
             assert_eq!(
                 image.with_planes(&narrow[..planes]).unwrap_err().kind,
                 JxrErrorKind::InvalidRequest
             );
-            // Planes are located one by one, not by a common row stride.
             assert_eq!(
                 image.with_row_stride(24).unwrap_err().kind,
                 JxrErrorKind::InvalidRequest
             );
         }
     }
-    // Full-resolution chroma is interleaved like any other format.
     let format = PixelFormat::U8(ChannelLayout::Yuv(ChromaSampling::Cs444));
     let image = SourceImage::new(8, 6, format, SourceSamples::U8(&samples)).unwrap();
     assert_eq!((image.planar_sampling(), image.plane_count()), (None, None));
@@ -300,7 +295,6 @@ fn planar_source_images_locate_every_plane_inside_their_samples() {
             .kind,
         JxrErrorKind::InvalidRequest
     );
-    // A literal that contradicts its format does not validate.
     let mut contradictory = image;
     contradictory.planes = Some([SourcePlane::default(); 4]);
     assert_eq!(
@@ -353,7 +347,6 @@ fn source_sample_depth_and_chroma_centering_fit_the_format() {
             JxrErrorKind::InvalidRequest
         );
     }
-    // Bytes hold eight bits and nothing narrower is declared for them.
     let shallow = |sampling| {
         SourceImage::new(
             4,
@@ -409,8 +402,6 @@ fn encode_request_codes_chroma_at_full_resolution_unless_asked() {
             let subsampled = request.clone().with_chroma_sampling(sampling);
             assert_eq!(subsampled.chroma_sampling, sampling);
             assert!(subsampled.validate().is_ok());
-            // The quantizers, and what they say of losslessness, are as
-            // they were.
             assert_eq!(subsampled.quantization, request.quantization);
             assert_eq!(subsampled.chroma_quantizers, request.chroma_quantizers);
             assert_eq!(subsampled.is_lossless(), request.is_lossless());
@@ -440,8 +431,6 @@ fn encode_request_defaults_and_validation() {
     );
     assert!(!lossy.quantization.is_lossless());
     assert_eq!(lossy.overlap, Some(OverlapMode::One));
-    // Quantizers given outright apply to every component and to alpha until
-    // those are given their own.
     for component in [0, 1, 7] {
         assert_eq!(lossy.component_quantization(component), lossy.quantization);
     }
@@ -465,7 +454,6 @@ fn encode_request_packet_layout_is_spatial_unless_asked() {
             .with_bitstream_mode(BitstreamMode::Frequency);
         assert_eq!(frequency.bitstream_mode, BitstreamMode::Frequency);
         assert!(frequency.validate().is_ok());
-        // The layout changes where coefficients go, not which are coded.
         assert_eq!(frequency.quantization, request.quantization);
         assert_eq!(frequency.bands, request.bands);
         assert_eq!(frequency.is_lossless(), request.is_lossless());
@@ -480,7 +468,6 @@ fn encode_request_packet_layout_is_spatial_unless_asked() {
 fn encode_request_quantizes_alpha_apart_from_colour() {
     use jxr_core::{AlphaMode, EncodeQuantization, EncodeQuantizers, EncodeRequest};
 
-    // Separate alpha is the default, and alpha follows the luma quantizers.
     let lossless = EncodeRequest::lossless();
     assert_eq!(lossless.alpha_mode, AlphaMode::Separate);
     assert_eq!(lossless.alpha_quantizers, None);
@@ -491,11 +478,9 @@ fn encode_request_quantizes_alpha_apart_from_colour() {
         lossy.alpha_quantization(),
         EncodeQuantization::Quantizers(coarse)
     );
-    // Chroma quantizers do not reach alpha.
     let chroma = EncodeRequest::lossless().with_chroma_quantizers(coarse);
     assert_eq!(chroma.alpha_quantization(), EncodeQuantization::LOSSLESS);
 
-    // Each plane is lossless by its own quantizers; the image by both.
     let exact_alpha = lossy
         .clone()
         .with_alpha_quantizers(EncodeQuantizers::LOSSLESS);
@@ -527,7 +512,6 @@ fn only_a_source_with_alpha_can_be_premultiplied() {
             .premultiplied_alpha
     );
 
-    // A padding channel is not alpha.
     for layout in [
         ChannelLayout::Rgbx,
         ChannelLayout::Cmyk,
@@ -579,8 +563,6 @@ fn quality_below_100_is_stored_for_the_encoder_to_resolve() {
 
     for quality in 0..100 {
         let request = EncodeRequest::quality(quality);
-        // The request names the quality and nothing a source would decide:
-        // no quantizers of any plane, and no overlap mode.
         assert_eq!(
             request.quantization,
             EncodeQuantization::Quality(quality),
@@ -599,7 +581,6 @@ fn quality_below_100_is_stored_for_the_encoder_to_resolve() {
             request.alpha_quantization(),
             EncodeQuantization::Quality(quality)
         );
-        // Every other option is the lossless request's.
         assert_eq!(
             EncodeRequest {
                 quantization: EncodeQuantization::LOSSLESS,
@@ -608,7 +589,6 @@ fn quality_below_100_is_stored_for_the_encoder_to_resolve() {
             },
             EncodeRequest::lossless()
         );
-        // No two neighbours ask for the same coding.
         assert_ne!(request, EncodeRequest::quality(quality + 1));
     }
 }
@@ -627,7 +607,6 @@ fn quality_gives_way_to_what_the_request_names() {
         .with_chroma_quantizers(chroma)
         .with_alpha_quantizers(alpha)
         .with_overlap(OverlapMode::Two);
-    // The first component is still the scale's; the rest is as given.
     assert_eq!(
         request.component_quantization(0),
         EncodeQuantization::Quality(60)
@@ -645,8 +624,6 @@ fn quality_gives_way_to_what_the_request_names() {
     assert_eq!(request.overlap, Some(OverlapMode::Two));
     assert!(request.validate().is_ok());
 
-    // Lossless quantizers for part of the image do not make a quality
-    // lossless, and a lossy part keeps quality 100 from being so.
     let exact_rest = EncodeRequest::quality(60)
         .with_chroma_quantizers(EncodeQuantizers::LOSSLESS)
         .with_alpha_quantizers(EncodeQuantizers::LOSSLESS);

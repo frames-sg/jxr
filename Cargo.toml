@@ -25,8 +25,8 @@ keywords = ["jpeg", "jpeg-xr", "jxr", "gpu", "decoder"]
 categories = ["multimedia::images", "compression"]
 
 [workspace.dependencies]
-j2k-core = "0.14.0"
-j2k-metal-support = "0.14.0"
+j2k-core = "0.15.1"
+j2k-metal-support = "0.15.1"
 fearless_simd = "1.0.0"
 cudarc = { version = "=0.19.10", default-features = false, features = [
     "std",

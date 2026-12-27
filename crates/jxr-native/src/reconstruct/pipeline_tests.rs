@@ -257,7 +257,6 @@ fn a_reused_reduced_workspace_tracks_geometry_and_resolution_changes() {
     let cases = configurations
         .into_iter()
         .map(|config| (config, DecodeScale::Quarter))
-        // These keep the same geometry while changing only the resolution.
         .chain([
             (base.clone(), DecodeScale::Sixteenth),
             (base, DecodeScale::Quarter),
@@ -342,8 +341,6 @@ const UNIT_STEPS: QuantizerSet = QuantizerSet {
     high_pass: 1,
 };
 
-/// A macroblock grid, its tile column and row boundaries, and whether
-/// those are hard.
 type Layout = (u32, u32, Vec<u32>, Vec<u32>, bool);
 
 /// The layouts a reduced decode must be right at every position of: single
@@ -396,8 +393,6 @@ fn sample_count(config: &ReconstructionConfig) -> usize {
         * 16
 }
 
-/// Samples across and down what one sample of a reduced picture of a
-/// component stands for.
 fn reduced_unit(config: &ReconstructionConfig, scale: DecodeScale) -> (usize, usize) {
     match scale {
         DecodeScale::Full => (1, 1),
@@ -409,7 +404,6 @@ fn reduced_unit(config: &ReconstructionConfig, scale: DecodeScale) -> (usize, us
     }
 }
 
-/// The mean of every `unit` of a plane, rounded to nearest.
 fn unit_means(plane: &super::PlanarSamples, (across, down): (usize, usize)) -> Vec<i32> {
     let width = plane.width as usize;
     let mut means = Vec::new();
@@ -489,7 +483,6 @@ fn reduced_reconstruction_of_a_flat_image_is_flat_at_every_position() {
                         let unit = reduced_unit(&config, scale);
                         let expected = unit_means(&full, unit);
                         assert_eq!(reduced.samples.len(), expected.len());
-                        // Reduced samples across and down one macroblock.
                         let across = usize::from(geometry.0) * 4 / unit.0;
                         let down = usize::from(geometry.1) * 4 / unit.1;
                         let width = reduced.width as usize;

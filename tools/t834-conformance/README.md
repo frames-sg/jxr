@@ -41,6 +41,5 @@ the harness cannot serialize is reported separately from both scope exclusions
 and decoder failures. T.835 is invoked with an Advanced declaration ceiling so
 official files that declare Advanced while using in-scope syntax can still be
 compared; this does not expand the syntax accepted by the Rust decoder. Byte
-identity against T.835 is strong differential evidence, but no conformance
-claim is made until every in-scope vector passes and the T.834 procedures are
-reviewed as a whole.
+identity against T.835 does not establish conformance on its own; every
+in-scope vector and the complete T.834 procedure must pass.

@@ -649,7 +649,6 @@ fn encode_highpass(
     Ok(())
 }
 
-/// Returns the one-thread-per-block grid width for the HP transform kernel.
 fn highpass_thread_count(
     macroblock_count: usize,
     block_columns: impl Into<u64>,

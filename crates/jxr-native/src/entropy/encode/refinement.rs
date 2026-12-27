@@ -216,7 +216,6 @@ mod tests {
                 encode_lp_refinement_at(&mut writer, &block, &positions, model_bits).unwrap();
                 let bit_length = writer.bit_position();
                 let bytes = writer.into_bytes();
-                // Positions outside the list are not refined.
                 let mut decoded = block;
                 for &position in &positions {
                     decoded[position] = vlc_part(block[position], model_bits);

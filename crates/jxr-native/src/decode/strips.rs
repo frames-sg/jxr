@@ -658,7 +658,6 @@ mod tests {
             .collect();
         assert_eq!(joined, [(6..10, 7..9), (14..18, 15..17)]);
 
-        // Independent tile rows need neither.
         let (strips, joins) = share_tile_rows(&[8, 8, 8], 3, true);
         assert!(joins.is_empty());
         assert!(strips.iter().all(|rows| rows.stored == rows.taken));
@@ -672,7 +671,6 @@ mod tests {
             assert!(shared.len() <= strips, "{strips}");
             assert!(shared.iter().all(|rows| rows.taken.len() >= 4), "{strips}");
         }
-        // Tile rows that depend on nothing may be shared one to a strip.
         assert_eq!(share_tile_rows(&tile_rows, 30, true).0.len(), 23);
     }
 }

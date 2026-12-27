@@ -125,7 +125,6 @@ fn run() -> Result<u64, Box<dyn std::error::Error>> {
         if sources.is_empty() {
             continue;
         }
-        // Row `index` of each curve is quality `100 - index`.
         let curves = sources
             .iter()
             .map(|source| {
@@ -204,7 +203,6 @@ fn print_table(sources: &[QualitySource], curves: &[Vec<QualityMeasurement>], ro
             .zip(curves)
             .map(|(source, curve)| (source, &curve[index]))
             .collect();
-        // Mean over the sources of a measure only some classes have.
         let over = |measure: &dyn Fn(&QualitySource, &QualityMeasurement) -> Option<f64>| {
             row.iter()
                 .map(|(source, m)| measure(source, m))
@@ -298,7 +296,6 @@ fn report_steps(
 }
 
 fn bits_per_pixel(source: &QualitySource, measurement: &QualityMeasurement) -> f64 {
-    // File sizes stay far below the 2^53 bytes an f64 counts exactly.
     let bytes = u32::try_from(measurement.bytes).map_or(f64::INFINITY, f64::from);
     bytes * 8.0 / (f64::from(source.width) * f64::from(source.height))
 }
@@ -308,7 +305,6 @@ fn mean(values: impl Iterator<Item = f64>) -> f64 {
     sum / count
 }
 
-/// Decode `path` as 8-bit gray or RGB, optionally at half size.
 fn load_picture(path: &Path, halve: bool) -> Result<QualityPicture, Box<dyn std::error::Error>> {
     let bytes = std::fs::read(path)?;
     let view = JxrView::parse(&bytes)?;
@@ -346,7 +342,6 @@ fn load_picture(path: &Path, halve: bool) -> Result<QualityPicture, Box<dyn std:
     })
 }
 
-/// Decode an image to `format` with rows packed end to end.
 fn decode_packed(bytes: &[u8], format: PixelFormat) -> Result<(u32, u32, Vec<u8>), String> {
     let view = JxrView::parse(bytes).map_err(|error| error.to_string())?;
     let (width, height) = view.info().dimensions();

@@ -272,7 +272,6 @@ fn the_quality_scale_picks_an_overlap_mode_the_image_can_take() {
         let image = SourceImage::new(width, 24, RGB8, SourceSamples::U8(&pixels)).unwrap();
         encode(&image, request).map(|file| JxrView::parse(&file).unwrap().info().primary.overlap)
     };
-    // None at the top of the scale, second level at the bottom.
     for (quality, mode) in [
         (100, OverlapMode::None),
         (99, OverlapMode::None),
@@ -295,11 +294,8 @@ fn the_quality_scale_picks_an_overlap_mode_the_image_can_take() {
         overlap(16, &named).unwrap_err().kind,
         JxrErrorKind::InvalidRequest
     );
-    // A mode the request names is the mode coded.
     let named = EncodeRequest::quality(50).with_overlap(OverlapMode::None);
     assert_eq!(overlap(48, &named).unwrap(), OverlapMode::None);
-    // Left open beside quantizers given outright: none where nothing is
-    // quantized, and the first level otherwise.
     let open = |request: EncodeRequest| EncodeRequest {
         overlap: None,
         ..request
@@ -355,7 +351,6 @@ fn quantizers_given_outright_are_coded_as_given_whatever_the_source() {
         (PixelFormat::U8(ChannelLayout::Rgba), &eight),
         (PixelFormat::U16(ChannelLayout::Rgba), &sixteen),
     ] {
-        // Nothing about the source moves a parameter the request gives.
         let request = EncodeRequest::lossy(luma);
         assert_eq!(
             coded(format, source, &request),
@@ -370,7 +365,6 @@ fn quantizers_given_outright_are_coded_as_given_whatever_the_source() {
             [[20, 40, 60], [90; 3], [90; 3], [7; 3]],
             "{format:?}"
         );
-        // Beside a quality, the planes the request names keep theirs.
         let request = EncodeRequest::quality(60)
             .with_chroma_quantizers(chroma)
             .with_alpha_quantizers(alpha);

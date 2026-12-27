@@ -707,7 +707,6 @@ mod tests {
                             let wanted = owned.start * height - margin(taken.start < owned.start)
                                 ..owned.end * height + margin(taken.end > owned.end);
                             let mut read = wanted.start;
-                            // Bands of one and two macroblock rows by turns.
                             let mut next = taken.start;
                             while next < taken.end {
                                 let band = next..(next + 1 + next % 2).min(taken.end);
@@ -746,7 +745,6 @@ mod tests {
                 *value = next;
                 next += 1;
             }
-            // Keep between one and three rows back.
             window.discard_before(window.end().saturating_sub(1 + step % 3));
             let first = window.end() - (1 + step % 3).min(window.end() - 10);
             let held = window.rows(first..window.end());

@@ -1,31 +1,29 @@
 # JPEG XR fuzzing
 
-The `parse_and_decode` target exercises the raw T.832 and Annex-A parser plus
-bounded full, quarter, and sixteenth-scale CPU decode requests. The heavier
-`typed_batch` target maps known Annex-A formats to their exact native storage,
-differentially checks owned output against caller-owned typed output, and checks
-a duplicate native batch against the same result. Expected syntax, truncation,
-resource-limit, and unsupported-format errors are ignored; panics, aborts,
-sanitizer findings, and output disagreements are failures.
+| Target | Checks |
+| --- | --- |
+| `parse_and_decode` | Raw T.832 and Annex-A parsing and bounded CPU decodes at full, quarter, and sixteenth scale. |
+| `typed_batch` | For known Annex-A formats, compare owned output, caller-provided typed storage, and a duplicate native batch. |
+| `cuda_plan` | Check the coefficient handoff, CUDA ABI, geometry, crop, overlap, and resource limits before runtime discovery or submission. No toolkit or driver required. |
+| `encode_roundtrip` | Encode twice and check determinism, readability, dimensions, and sample fidelity. |
 
-The `cuda_plan` target stops before runtime discovery or submission. It fuzzes
-the CPU-produced coefficient handoff plus CUDA ABI, geometry, crop, overlap,
-and resource preflight on hosts with no CUDA toolkit or NVIDIA driver.
+The harness accepts expected syntax, truncation, resource-limit, and
+unsupported-format errors. Panics, aborts, sanitizer findings, and mismatched
+output fail.
 
-The `encode_roundtrip` target fuzzes the encoder. Each input selects a pixel
-format, among them every one the container table declares, an image of up to
-64 by 64 samples in tight or padded storage, its samples, and an encode
-request: quantizers or a quality, overlap, bands, trimmed flexbits, tiles,
-alpha mode, chroma sampling, direct CMYK, shift bits, and float precision.
-Encoding must not panic, must give the same result twice, and must return a
-file or a classified error, never an internal invariant; a plain lossless
-request for a declared format must succeed. Every file must parse, report the
-source dimensions, and decode on the CPU in the source's pixel format. When
-the request is lossless for the format (lossless quantizers, all bands, no
-trim, no chroma subsampled by the encoder, and samples the coded form
-represents) the decoded samples must be the source's, colour and alpha each
-by its own quantizers; a float image must instead survive being coded a
-second time.
+`encode_roundtrip` covers every declared pixel format and tight or padded
+images up to 64 × 64. It varies samples, quantizers or quality, overlap,
+bands, flexbits trimming, tiles, alpha mode, chroma sampling, direct CMYK,
+shift bits, and float precision.
+
+Each request must return a file or a classified error. An internal invariant
+failure always fails the run. Plain lossless requests for declared formats
+must succeed. Every file must parse with the source dimensions and decode on
+CPU in the original format.
+
+Check color and alpha separately. Representable samples must match with
+lossless quantizers, all bands, no trimming, and no encoder chroma
+subsampling. Float images must survive a second encode.
 
 Run from this directory with a nightly toolchain and `cargo-fuzz`:
 
@@ -36,10 +34,9 @@ cargo fuzz run cuda_plan
 cargo fuzz run encode_roundtrip -- -max_len=256
 ```
 
-The encoder harness is the library in `src/`, so it also runs without a
-fuzzing engine. `cargo test` checks every declared format, flat images at
-every power of two, and a fixed sequence of pseudo-random inputs, and lists
-each distinct finding with the first case that showed it:
+Use the harness in `src/` without a fuzzing engine. `cargo test` covers
+declared formats, flat power-of-two images, and a fixed pseudorandom sequence.
+It lists the first input for each distinct finding.
 
 ```sh
 cargo test --release
@@ -47,8 +44,7 @@ JXR_FUZZ_CASES=300000 JXR_FUZZ_SEED=7 cargo test --release pseudo_random
 JXR_FUZZ_INPUTS=artifacts/encode_roundtrip cargo test --release saved_inputs
 ```
 
-The last form replays saved inputs, a corpus or the artifacts of a fuzzing
-run, and groups what they show.
+The last form replays saved inputs, a corpus, or fuzzing artifacts.
 
-Seed each target's corpus with licensed T.834 inputs locally. Official conformance
-vectors are intentionally not vendored.
+Supply licensed T.834 inputs locally. The repository excludes official
+vectors.

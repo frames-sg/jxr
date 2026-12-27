@@ -91,9 +91,9 @@ dependencies = [
 
 [[package]]
 name = "j2k-core"
-version = "0.14.0"
+version = "0.15.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cc87cbba1b8db392e32554cf48ca9bdb24f6d4eca6a4ee7c96515b1b022adb08"
+checksum = "e952c7cb66087bfd152dd7e91a0e0e168f79cff1db2367b008e2b306518e0e55"
 dependencies = [
  "libc",
  "thiserror",
@@ -112,7 +112,7 @@ dependencies = [
 
 [[package]]
 name = "jxr"
-version = "0.5.3"
+version = "0.6.0"
 dependencies = [
  "jxr-core",
  "jxr-cuda",
@@ -123,14 +123,14 @@ dependencies = [
 
 [[package]]
 name = "jxr-core"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "j2k-core",
 ]
 
 [[package]]
 name = "jxr-cuda"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
  "cudarc",
  "jxr-core",
@@ -153,7 +153,7 @@ version = "0.2.1"
 
 [[package]]
 name = "jxr-native"
-version = "0.5.3"
+version = "0.6.0"
 dependencies = [
  "fearless_simd",
  "jxr-core",

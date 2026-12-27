@@ -308,7 +308,6 @@ fn frequency_and_spatial_layouts_decode_to_identical_samples() {
                 BitstreamMode::Frequency,
                 "{case}"
             );
-            // The same bits, in more packets and behind a longer index.
             assert!(frequency.len() > spatial.len(), "{case}");
             let spatial_image = decode_at(&spatial, format, DecodeScale::Full);
             let frequency_image = decode_at(&frequency, format, DecodeScale::Full);

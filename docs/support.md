@@ -1,18 +1,16 @@
 # JPEG XR support boundary
 
-JXR supports raw T.832 codestream and Annex-A still-image decode for
-Main-profile syntax, CPU encoding of grayscale, RGB and YUV images at every
-sample depth their container formats declare and of CMYK and N-component
-images, and validated Annex-A serialization around existing raw codestreams.
-Annex-F/HEIF sequence storage and transcoding are out of scope.
+JXR decodes Main-profile T.832 codestreams and Annex-A still images. The CPU
+encoder supports grayscale, RGB and YUV at their declared depths, plus CMYK
+and N-component images. It can also wrap an existing codestream in Annex A.
+Annex-F/HEIF sequences and transcoding are unsupported.
 
-For published [JXR 0.3.0](https://github.com/frames-sg/jxr/releases/tag/v0.3.0),
-the CPU, Metal, and CUDA routes byte-match T.835 for all 517 T.834 cases
-classified as in-scope Main syntax. The Annex-A writer comparison also passes
-those 517 cases. The remaining 179 corpus entries are explicitly skipped because
-they use Advanced-only output syntax or a JPEG 2000 `.jpx` wrapper.
+In [JXR 0.3.0](https://github.com/frames-sg/jxr/releases/tag/v0.3.0), CPU,
+Metal, and CUDA matched T.835 byte for byte on 517 Main-profile T.834 cases.
+The Annex-A writer passed the same cases. The remaining 179 use Advanced-only
+syntax or JPEG 2000 `.jpx` wrappers.
 
-## Implemented now
+## Implemented
 
 - Borrowed raw-codestream and Annex-A inspection, checked ranges, tile index,
   profile/level, orientation, zero-copy ICC bytes, primary plane, and separate alpha.
@@ -234,40 +232,29 @@ Not implemented; these return `Unsupported` or have no request option:
   follows from the image. There is no target size or bit rate.
 - GPU encoding. The encoder is CPU-only; tiles are coded in parallel.
 
-Encoded files are compared with T.835 by `jxr-encode-check`, described in the
-[T.835 oracle guide](../tools/t835-oracle/README.md). Its lossy CMYK and
-N-component cases are also the differential evidence for decoding scaled YUVK
-and N-component planes, which the T.834 suite does not contain, and its alpha
-cases for decoding an alpha plane whose scaled flag differs from the colour
-planes' and integrated alpha beside N-component colour. T.835 does not know
-the WIC identifiers, so 8-bit RGBA and unpadded 32-bit float RGB are checked
-against jxrlib instead.
+[`jxr-encode-check`](../tools/t835-oracle/README.md) compares encoded files
+with T.835. It covers scaled YUVK and N-component planes missing from T.834,
+alpha with a different scaling flag from the color planes, and integrated
+alpha on N-component images. T.835 lacks the WIC identifiers, so 8-bit RGBA
+and unpadded 32-bit float RGB use jxrlib.
 
-jxrlib reads a hard-tiled file with overlap filtering correctly only when the
-tile columns start at the same macroblock positions as the tile rows, as in
-every hard-tiled image of the T.834 suite. Its hard-tile inverse transform
-looks up column boundaries in the row table and row boundaries in the column
-table (`invTransformMacroblock_alteredOperators_hard`), so on any other grid
-it filters across some hard boundaries. This decoder and T.835 agree on such
-files, in both packet layouts; the encoder writes them as T.832 specifies.
+With overlap enabled, jxrlib's `invTransformMacroblock_alteredOperators_hard`
+uses the row table for column boundaries and vice versa. This works for
+T.834's hard-tiled images because rows and columns start at matching
+macroblock positions. On asymmetric grids it filters across some hard
+boundaries. JXR and T.835 agree on both packet layouts for those grids.
 
-The check runs every RGB, RGBE and YUV 4:4:4 source at each chroma sampling
-as well. The lossy ones among those cases are the differential evidence for
-decoding scaled YUV 4:2:0 and 4:2:2 planes: all 103 images of the suite with
-subsampled chroma are unscaled. Its sources include the 16 YUV images of the suite's
-`Output_Color_Format_Advanced` category, which the decoder's own conformance
-run leaves out: `jxr-diff --advanced` decodes each of them identically in JXR
-and T.835, at every sampling and depth, with and without alpha.
+All 103 T.834 images with subsampled chroma are unscaled. To test scaled 4:2:0
+and 4:2:2, the check encodes RGB, RGBE, and YUV 4:4:4 at every sampling. It
+also uses the 16 YUV sources from `Output_Color_Format_Advanced`, excluded
+from the main conformance run. `jxr-diff --advanced` matches T.835 at each
+sampling and depth, with and without alpha.
 
-Eleven of the check's settings are frequency mode, in every coded form of a
-source. They are the differential evidence for decoding frequency-mode
-packets of subsampled chroma beside an integrated alpha plane, which the
-suite does not contain. T.835 has no reduced-size output, so each
-frequency-mode file is only required to decode at a quarter and a sixteenth
-of its size to the reduced dimensions; the round-trip tests compare the
-reduced samples with images whose reduced picture is known, and with the
-reduced decode of the same image coded with only the bands that picture
-needs.
+Eleven settings exercise frequency mode for each coded form, including
+subsampled chroma with integrated alpha. T.835 has no reduced output. The
+check verifies quarter and sixteenth dimensions. Round-trip tests compare
+samples against known reduced images and encodes containing only the required
+bands.
 
 ### Quality scale
 
@@ -278,18 +265,14 @@ every component and band and an overlap mode. Every lower value is lossy
 wherever the source has a lossy step to offer, and never quantizes more
 finely than the value above it.
 
-A quality is meant to say the same of a picture however the picture is
-stored: the same error against the range of its samples, in a file of
-comparable size. The scale is therefore defined in three layers. The first
-is the scale itself, calibrated on 8-bit pictures as parameters of luma and
-of full-resolution chroma. The second gives each coded component the step of
-its part in the colour format. The third exchanges every parameter for the
-one whose step is as large against the source's sample range as the
-calibrated step is against 255. All three live in one module of the encoder,
-`encode::quality`. Quantizers given by `EncodeRequest::lossy`,
-`with_chroma_quantizers` and `with_alpha_quantizers`, and an overlap mode
-given by `with_overlap`, are coded as given whatever the source: they
-replace the scale for the planes they name and nothing else.
+The quality scale aims for similar file sizes and relative error across
+storage formats. `encode::quality` starts with 8-bit luma and full-resolution
+chroma parameters, selects a step for each coded component, then scales the
+step from a range of 255 to the source range.
+
+Explicit `EncodeRequest::lossy`, `with_chroma_quantizers`, and
+`with_alpha_quantizers` settings override the scale only for the named planes.
+`with_overlap` fixes the overlap mode independently.
 
 **The 8-bit scale** has four parts, each chosen from measurements on 8-bit
 photographs:
@@ -429,13 +412,13 @@ counts them:
 
 #### Measurements
 
-Measured with `jxr-quality-curve` on images from the T.834 suite. The colour
-set is `Seattle_IFD_Tags.jxr`, which is lossless, and `Dog.jxr`, `Boats.jxr`,
-`Skyscraper.jxr` and `Bridge_MBQP2.jxr` halved; the gray set is the four
-`*_YONLY.jxr` images of `Entropy_Table_Coverage` halved. Halving removes the
-block grid of a source that was itself coded lossily. Sizes are geometric
-means in bits per pixel, PSNR and SSIM are means, and the error is the
-largest over the set. Quantizers are DC/low-pass/high-pass parameters.
+`jxr-quality-curve` uses the lossless `Seattle_IFD_Tags.jxr` and half-size
+`Dog.jxr`, `Boats.jxr`, `Skyscraper.jxr`, and `Bridge_MBQP2.jxr` from T.834.
+Gray inputs are the four half-size `*_YONLY.jxr` images from
+`Entropy_Table_Coverage`. Halving suppresses the source's lossy block grid.
+
+Size is the geometric mean in bits per pixel. PSNR and SSIM are means, error
+is the maximum, and quantizers appear in DC/low-pass/high-pass order.
 
 The 8-bit scale, on the colour set as RGB and the gray set:
 
@@ -481,13 +464,10 @@ takes the error on one scale for all, where 255 is the class's peak.
 | `channels8` | red, green, blue and Rec. 601 luma as four channels | 255 |
 | `yuv444`, `yuv422`, `yuv420` | full-range Rec. 601 YCbCr, chroma averaged where subsampled | 255, on the stored Y, Cb and Cr |
 
-The low-order detail of the deep classes is pseudo-random and uniform, up to
-half an 8-bit step either way: what an 8-bit picture has rounded off and the
-low byte of a 16-bit photograph mostly holds. It makes the deep classes 1.5
-to 3 times as large as `rgb8` when lossless and leaves the picture what the
-8-bit classes code. The float classes hold linear light because that is
-what float formats are for, and their error is taken after the sRGB transfer
-function so that it stands on the scale of the 8-bit picture's.
+Deep classes add uniform pseudorandom detail within half an 8-bit step. This
+keeps the same 8-bit picture but makes lossless files 1.5 to 3 times the size
+of `rgb8`. Float classes store linear light. We measure their error after the
+sRGB transfer function for comparison with 8-bit images.
 
 The target is a PSNR within 1 dB of the 8-bit class that holds the same
 picture, `rgb8` for the RGB classes and `gray8` or the luma of `rgb8` for a
@@ -699,29 +679,29 @@ cargo run --release -p jxr-test-support --bin jxr-quality-curve -- \
   $E/Dog_YONLY.jxr $E/Boats_YONLY.jxr $E/Skyscraper_YONLY.jxr $E/Seattle_YONLY.jxr
 ```
 
-`--class rgb16,rgb-half` limits the run to the named classes, `--rows
-99,75,50` limits each table to those qualities, `--float-precision 13,6`
-codes `rgb-float` with those mantissa bits and that exponent bias, and
-`--help` lists the classes with their peaks. Each class prints its table, with the quantizers
-its files declare and the number of pictures that grew, lost error or
-repeated on each step, and then a summary line. The tool exits with an error
-if any picture of any class grows, or loses error, from one quality to the
-next lower one. `jxr-encode-check --quality-scale` reports the steps that
-grow, for sizes alone, on any image in its own pixel format.
+Use `--class rgb16,rgb-half` to select classes and `--rows 99,75,50` to select
+qualities. `--float-precision 13,6` sets mantissa bits and exponent bias for
+`rgb-float`. `--help` lists classes and peaks.
+
+Each table reports declared quantizers and counts of images that grew, lost
+error, or repeated at each step. The tool fails if any lower quality produces
+a larger file or less error. `jxr-encode-check --quality-scale` checks growth
+alone in each input's own pixel format.
 
 ### Encode throughput
 
-`jxr-encode-bench` times `jxr::encode` end to end, from source samples to an
-Annex-A file in memory, on synthetic images of six pixel formats, each coded
-losslessly and at quality 75. The images are twelve megapixels unless
-`--size` says otherwise: triangle waves at every scale under light noise,
-which code at about 14 bits per pixel losslessly and 0.9 at quality 75 as
-8-bit RGB. `--decode` also times decoding each encoded file back to the
-source's pixel format, and `--tile N` sets the largest tile edge in
-macroblocks instead of the default; 255 codes these images as one tile.
-`--setting lossless` or `--setting 75` codes at one setting only, so that the
-process's peak resident size is that setting's. Two workloads code
-premultiplied 8-bit BGRA in the two shapes Flash content is stored in.
+`jxr-encode-bench` times `jxr::encode` from source samples to an Annex-A file
+in memory. It tests six synthetic formats losslessly and at quality 75,
+including two Flash layouts for premultiplied 8-bit BGRA. The default
+12-megapixel images combine triangle waves with light noise. RGB8 uses about
+14 bits per pixel losslessly and 0.9 at quality 75.
+
+| Option | Effect |
+| --- | --- |
+| `--size` | Change dimensions. |
+| `--decode` | Also time decoding to the source format. |
+| `--tile N` | Set the maximum tile edge in macroblocks. 255 gives one tile for these inputs. |
+| `--setting lossless` or `--setting 75` | Isolate one setting for peak resident size. |
 
 ```sh
 cargo run --release -p jxr-test-support --bin jxr-encode-bench
@@ -729,15 +709,11 @@ cargo run --release -p jxr-test-support --bin jxr-encode-bench -- --size 1024x10
 RAYON_NUM_THREADS=1 cargo run --release -p jxr-test-support --bin jxr-encode-bench -- --decode --tile 255
 ```
 
-The tables below are from one machine, an Apple M5 Max, and are measurements
-to compare changes against, not guarantees. Each figure is the median of ten
-calls after one cold call and two warm-ups, the timed scope being the whole
-`encode` or `decode` call. "Before" and "after" are the encoder before and
-after its tile writer and tile default were reworked, timed by the same
-benchmark source built against each. Other work was running on the machine,
-so a difference of a few percent between two figures is noise: the decoder,
-for one, did not change, and timed in alternation on the same file it took
-247 ms before and 244 ms after.
+On one Apple M5 Max, each result is the median of ten full calls after a cold
+call and two warm-ups. “Before” and “after” compare the tile writer and tile
+default using the same benchmark source. Background work adds noise of a few
+percent. The unchanged decoder took 247 and 244 ms on the same file in
+alternating runs.
 
 One thread (`RAYON_NUM_THREADS=1`), milliseconds for the twelve-megapixel
 image. This is the serial path: every stage in turn on one thread, as on a
@@ -809,18 +785,24 @@ threads, by largest tile edge in macroblocks:
 | 16             |         +0.48% |      22.9 |      23.5 |           +2.79% |      14.1 |      13.9 |
 | 8              |         +1.35% |      23.3 |      23.9 |           +7.84% |      14.5 |      14.0 |
 
-Every image of the T.834 suite re-encoded under every setting of
-`jxr-encode-check` that leaves the tile size to the default, counting only
-the files a tile size splits, grows by 0.7 percent losslessly and 1.2 percent
-lossily at 64 macroblocks, 1.0 and 0.9 percent at 32, 2.0 and 1.7 percent at
-16, and 4.4 and 3.5 percent at 8. Its photographs, 601 to 1,019 samples a
-side, grow by 0.7 and 0.5 percent at 32 and by 1.2 and 1.0 percent at 16;
-its strips one macroblock high or wide, which have no second direction to
-predict from, by 1 to 4 percent at 32 and 4 to 7 percent at 16. Thirty-two
-macroblocks is where the time stops falling: 16 is within five percent of
-it on images of two megapixels and more, at about twice the cost in bytes.
-A megapixel image is the exception, four tiles at 32 and sixteen at 16,
-and codes in about half the time at 16.
+Across T.834 inputs and `jxr-encode-check` settings that leave tile size at
+its default, only files split by the selected size count toward these
+increases.
+
+| Tile edge (macroblocks) | Lossless growth | Lossy growth |
+| --- | ---: | ---: |
+| 64 | 0.7% | 1.2% |
+| 32 | 1.0% | 0.9% |
+| 16 | 2.0% | 1.7% |
+| 8 | 4.4% | 3.5% |
+
+For photographs (601–1,019 samples per side), lossless and lossy growth was
+0.7% and 0.5% at 32, then 1.2% and 1.0% at 16. One-macroblock strips lack a
+second prediction direction and grew 1–4% at 32 and 4–7% at 16.
+
+At two megapixels or more, 16 and 32 were within 5% in time but 16 roughly
+doubled the size penalty. At one megapixel, moving from four tiles to sixteen
+halved encode time.
 
 With soft tiles the tile size changes only how coefficients are predicted
 and coded: the transforms and overlap filters run across tile edges, so
@@ -829,17 +811,16 @@ the declared level.
 
 #### Bands
 
-The encoder streams each component down its plane instead of holding the
-whole image. On one thread it reads seven macroblock rows at a time and
-quantizes and codes a row at a time; with threads it codes the tiles of a
-band of tile rows in parallel while the samples of the next band are read,
-filtered and transformed, the bands admitted against the 256 MiB bound a
-decode's strips are, the whole image when it fits. Every band height and
-thread count writes the same bytes. "Whole image" is the encoder before
-bands, "banded" the one that recomputed a halo around bands of 8 MiB for
-each thread, and "strips" this one, timed by the same benchmark source built
-against each; each figure is the fastest of the runs, with the load average
-between 2.1 and 6.6 on 18 cores.
+A single thread reads seven macroblock rows per plane, then quantizes and
+codes one row at a time. With multiple threads, tile rows encode in parallel
+while the next band is read, filtered, and transformed. The 256 MiB budget can
+admit the whole image. Band height and thread count do not change the output
+bytes.
+
+The tables compare the whole-image encoder, the banded encoder with an 8 MiB
+band per thread and recomputed halos, and the current strip encoder. Each used
+the same benchmark source. Results show the fastest runs on 18 cores at load
+averages of 2.1–6.6.
 
 One thread, milliseconds, the fastest of two runs of three warm calls:
 
@@ -876,24 +857,16 @@ at least two tile rows keep to the whole-image encoder's time:
 
 #### Memory
 
-The measurements in this section predate the two-row prediction history
-and the allocation-probe correction. The old probe counted both the old
-and new sizes on every reallocation, which could overstate the heap peak
-when a buffer grew or shrank in place. The heap probe used a
-four-octave image generator, while the resident-size benchmark used six
-octaves, so the heap and resident columns are not measurements of the same
-input. Both tools now use the six-octave
-`jxr_test_support::synthetic_samples` generator. Rerun both tools to measure
-the current encoder on matching inputs.
+These measurements predate the two-row prediction history and the corrected
+allocation probe, which no longer double-counts in-place reallocations. The
+heap and resident columns also used four- and six-octave inputs, respectively,
+so they are not directly comparable. Both tools now use the six-octave
+`jxr_test_support::synthetic_samples` generator; rerun them for current values.
 
-Peak live heap of one `encode` call beside the file it returns, counted by an
-allocator that tracks the high-water mark, with the source excluded
-(`cargo test --release -p jxr-alloc-probe --test encode_memory_report --
---ignored --nocapture`), and the peak resident size of the whole benchmark
-process (`/usr/bin/time -l jxr-encode-bench --warmups 0 --iterations 1
---setting ...`), which adds the source image, the program, and what the
-allocator has not returned to the system. "Before" is the banded encoder,
-"after" the strips. MB is 10^6 bytes:
+“Before” uses bands and “after” uses strips. MB means 10^6 bytes.
+
+- Peak live heap excludes source and returned file. Measure with `cargo test --release -p jxr-alloc-probe --test encode_memory_report -- --ignored --nocapture`.
+- Peak resident size includes the source, program, and memory retained by the allocator. Measure with `/usr/bin/time -l jxr-encode-bench --warmups 0 --iterations 1 --setting ...`.
 
 | One thread                                                    | Heap before | after | Resident before | after |
 | ------------------------------------------------------------- | ----------: | ----: | --------------: | ----: |
@@ -918,29 +891,33 @@ allocator has not returned to the system. "Before" is the banded encoder,
 | 8000 x 6000 8-bit RGB, lossless                               |         155 |   101 |             339 |   338 |
 | 8000 x 6000 8-bit RGB, quality 75                             |        21.2 |  17.7 |             179 |   169 |
 
-On one thread an encode holds, for each plane it reads, the seven macroblock
-rows read last and the rows its filters wait on, two macroblock rows at most;
-one macroblock row of coefficients; the coding state and packets of the tile
-rows it is in; and the file. The file grows once, early, to the length the
-rows coded so far predict for it and an eighth more for the share of rows
-still to code, an exact length once every row is coded, so that it is not
-held twice over at the end, and the first packet of a spatial-mode tile row is
-written onto its end. A frequency-mode tile keeps its four packets apart until
-it is finished, so a lossless image of one tile holds its file twice at the
-end. The tile writer keeps at most two macroblock rows of prediction history,
-reusing storage sized for the widest tile its worker has coded. At 68 bytes
-per macroblock per component, a single tile 4096 pixels wide needs at most
-102 KiB for three components or 136 KiB for four. A tile one macroblock
-row high needs half as much.
+On one thread, each active plane holds seven recent macroblock rows, up to two
+rows waiting on filters, and one coefficient row. The encoder also retains
+active tile-row state, packets, and the output file.
 
-In WebAssembly, where the linear memory never shrinks and every move of a
-growing buffer leaves its old storage behind, the file's single early growth
-keeps the memory's growth to the heap's peak. Encoding the harness's
-4096 x 4096 RGBA image with default tiles grows the linear memory by 30.6 MiB
-losslessly (heap peak 31.1 MB), where growing the file by eighths grew it by
-62.9 MiB (heap peak 28.5 MB), and by 10.9 MiB at quality 75 (12.1 MiB
-before); of one tile, by 28.1 MiB losslessly (36.9 MiB before) and 10.7 MiB at
-quality 75 (10.1 MiB before).
+The file grows once early, using the size predicted from coded rows plus an
+eighth for the remaining share. The final size is exact. Spatial mode appends
+the tile row's first packet directly. Frequency mode keeps four packets
+separate until the tile finishes, so a lossless single-tile image can briefly
+hold two copies of the file.
+
+The tile writer reuses up to two prediction rows sized for the widest tile its
+worker has seen. At 68 bytes per macroblock per component, a 4096-pixel tile
+needs at most 102 KiB for three components or 136 KiB for four. A tile one
+macroblock row high needs half as much.
+
+WebAssembly linear memory never shrinks. Moving a growing buffer leaves its
+previous storage behind. For the 4096 × 4096 RGBA fixture, one early
+allocation changed memory growth as follows.
+
+| Layout | Setting | Growth in eighths | Single early growth |
+| --- | --- | ---: | ---: |
+| Default tiles | Lossless | 62.9 MiB | 30.6 MiB |
+| Default tiles | Quality 75 | 12.1 MiB | 10.9 MiB |
+| One tile | Lossless | 36.9 MiB | 28.1 MiB |
+| One tile | Quality 75 | 10.1 MiB | 10.7 MiB |
+
+For lossless default tiles, peak heap rose from 28.5 to 31.1 MB.
 
 | Eighteen threads                                              | Heap before | after | Resident before | after |
 | ------------------------------------------------------------- | ----------: | ----: | --------------: | ----: |
@@ -965,26 +942,20 @@ quality 75 (10.1 MiB before).
 | 8000 x 6000 8-bit RGB, lossless                               |         477 |   299 |             652 |   464 |
 | 8000 x 6000 8-bit RGB, quality 75                             |         310 |   214 |             469 |   367 |
 
-With threads the samples of one band are analyzed while the band above it is
-coded, and are then quantized into the coefficients it leaves, so an encode
-holds one band of samples and one of coefficients, and the bands are admitted
-against 256 MiB by what both take, whatever the image's height. A 4000 x 3000
-colour image in the historical run held 106 to 154 MB, and 194 MB with the
-52 MB lossless files of 16-bit and float RGB, against the whole-image encoder's
-180 to 208 MB and the banded encoder's 303 to 414 MB. An image that fits in
-one band is coded as one; the historical 4000 x 3000 8-bit gray run held
-120 MB losslessly.
+While one band encodes, workers analyze the next and reuse coefficient
+storage. The 256 MiB limit accounts for one band of samples and one of
+coefficients. An image that fits uses one band.
 
-`cargo test -p jxr-alloc-probe` encodes on one thread images 1024 and 2048
-pixels wide, at 384 and four times as many rows, in the Flash shapes, with
-4:2:0 chroma and second-level overlap, and at the defaults for gray and
-colour, and fails if an encode holds more than 4,096 bytes for each pixel of
-the width beside its file and the room reserved for it, if the taller image
-holds more than an eighth more beside its larger file, or if an encode at the
-default tile size allocates as often as once for every four macroblocks. In a
-pool of eight threads it encodes a 4096 x 4096 RGBA image of one tile, whose
-samples and coefficients come to some 550 MB, and fails if the encode holds
-more than 320 MiB beside its file.
+In the historical 4000 × 3000 run, color used 106–154 MB, or 194 MB including
+52 MB lossless 16-bit and float RGB files. Whole-image encoding used 180–208
+MB and banded encoding 303–414 MB. Lossless 8-bit gray used 120 MB.
+
+`cargo test -p jxr-alloc-probe` checks widths of 1024 and 2048 pixels at
+heights of 384 and 1536, covering Flash layouts, 4:2:0 with second-level
+overlap, and default gray and color settings.
+
+- On one thread, storage beyond the file and its reservation must stay within 4,096 bytes per pixel of width. Quadrupling height may increase this by at most one eighth. Default tiles must allocate less than once per four macroblocks.
+- With eight threads, a single 4096 × 4096 RGBA tile must use at most 320 MiB beyond its file, even though all samples and coefficients total about 550 MB.
 
 ## Decode memory
 
@@ -994,16 +965,15 @@ holds the coefficients of one band, a few sample rows of every component,
 and two rows of prediction history for each tile being read. None of that
 grows with the height of the image.
 
-Peak resident size of a whole process that parses one file and decodes it to
-8-bit RGBA on one thread (`/usr/bin/time -l`, `RAYON_NUM_THREADS=1`), and
-the estimated peak heap of the `decode` call above the image it returns.
-The heap column used the same pre-correction allocation probe described
-under [Memory](#memory). The files are one tile, in
-the two shapes Flash content has: a frequency-mode file with overlap 1 and
-separate alpha, and a spatial-mode file with no overlap and integrated
-alpha. "Before" held the coefficients of the whole image, a second copy of
-them dequantized, and every component as 32-bit samples, all at once.
-jxrlib is Microsoft's C codec decoding the same file to the same format:
+The table compares single-thread RGBA8 decodes with jxrlib, Microsoft's C
+codec. Peak resident size covers the process including parsing (`/usr/bin/time
+-l`, `RAYON_NUM_THREADS=1`). The heap estimate excludes the returned image and
+uses the [earlier allocation probe](#memory).
+
+Both Flash layouts use one tile. Frequency mode has overlap 1 and separate
+alpha. Spatial mode has no overlap and integrated alpha. “Before” retained the
+whole image's coefficients, a dequantized copy, and all components as 32-bit
+samples.
 
 | One tile, one thread             | Output | Resident before | now     | jxrlib  | Heap above output before | now     |
 | -------------------------------- | -----: | --------------: | ------: | ------: | -----------------------: | ------: |
@@ -1021,13 +991,11 @@ the file it is 5 to 11 MB, where it was 38 to 753 MB. The heap above the
 output is 1,200 to 2,400 bytes for each pixel of the image's width, the same
 for an image of 192 rows as for one of 768.
 
-In a thread pool a decode reads one band ahead of the one it reconstructs
-and stores, in larger bands, and shares the tile rows of a tiled image out
-among strips, as many as there are threads and as a bound of 256 MiB of
-working storage admits (the request's `max_coefficient_bytes` if that is
-lower). On eighteen threads the files above hold 7 to 30 MB above their
-output; an RGBA image of 1024 by 1024 in tiles of four macroblocks, on
-eight threads, holds 36 MB.
+A thread pool reads one band ahead. It splits tile rows into as many strips as
+the thread count and 256 MiB budget permit, subject to any lower
+`max_coefficient_bytes`. On 18 threads the files above needed 7–30 MB beyond
+output. A 1024 × 1024 RGBA image with four-macroblock tiles used 36 MB on
+eight threads.
 
 Decode time on the same machine, the best of several runs, before and now.
 The one-tile files are those of the table above; the tiled ones are a
@@ -1082,19 +1050,9 @@ or less, and an accelerator takes them as one upload.
 
 ## Explicitly incomplete
 
-- A wider device performance corpus. CPU, Metal, and CUDA pass all 517
-  in-scope T.834/T.835 differential cases in the published release reports.
-  The [Metal hardware workflow](https://github.com/frames-sg/jxr/actions/runs/37444774439)
-  and NVIDIA workflow are both operational, but these conformance fixtures do
-  not establish performance across a representative application corpus.
-- Native reduced-resolution decode for spatially interleaved packets and for
-  Metal or CUDA reconstruction. The implemented frequency-mode CPU route is genuinely
-  band-limited and does not label full decode plus resampling as native reduction.
-- CUDA validation on additional NVIDIA devices, drivers, and operating systems.
-  The passing Linux runner covers one configuration. The benchmark uses two
-  small conformance images and establishes no general speedup over CPU.
-- ICC color transforms. Profiles are exposed byte-for-byte for a caller-selected
-  color-management system and are never approximated inside the codec.
+- **Device benchmarks.** The [Metal workflow](https://github.com/frames-sg/jxr/actions/runs/37444774439) and NVIDIA reports cover conformance. CUDA timings use two small images on one Linux configuration. A broader corpus and more devices, drivers, and operating systems are needed for performance comparisons.
+- **Reduced resolutions.** Native reduction requires frequency-mode CPU decoding. Spatial-mode input and GPU reconstruction lack this option.
+- **Color management.** The caller applies the original ICC bytes.
 
 Unsupported combinations return errors; they are not approximated by a nearby
 color format or silently retried after device submission.

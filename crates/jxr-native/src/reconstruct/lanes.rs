@@ -778,8 +778,6 @@ mod tests {
         assert!(peak(ForwardTransform::lanes, ForwardTransform::BOUND) <= limit);
         assert!(peak(Postfilter::lanes, Postfilter::BOUND) <= limit);
         assert!(peak(Prefilter::lanes, Prefilter::BOUND) <= limit);
-        // Inputs of the bound's own magnitude, which the one-sample check
-        // admits for negative values.
         assert!(peak(InverseTransform::lanes, InverseTransform::BOUND + 1) <= limit);
         assert!(peak(ForwardTransform::lanes, ForwardTransform::BOUND + 1) <= limit);
         assert!(peak(Postfilter::lanes, Postfilter::BOUND + 1) <= limit);
@@ -808,7 +806,6 @@ mod tests {
     ) {
         let mut state = 0x9e37_79b9_7f4a_7c15;
         for round in 0..4096 {
-            // Alternate full-range and small inputs to cover both regimes.
             let limit = if round % 2 == 0 { bound } else { 4096 };
             let blocks: [[i32; 16]; 4] = core::array::from_fn(|_| random_values(&mut state, limit));
             let mut lanes: [i32x4<S>; 16] = core::array::from_fn(|index| {
@@ -928,7 +925,6 @@ mod tests {
             .flat_map(|_| random_values(&mut state, 1 << 12))
             .take(width * 8)
             .collect();
-        // One out-of-bound block exercises the checked path without overflowing.
         samples[width * 4 + 20] = 1 << 25;
         let mut expected = samples.clone();
         for block_y in 0..2 {

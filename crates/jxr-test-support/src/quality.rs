@@ -271,12 +271,10 @@ impl QualityClass {
         }
     }
 
-    /// Whether a pixel ends with an alpha sample.
     const fn has_alpha(self) -> bool {
         matches!(self, Self::Rgba8 | Self::RgbaHalf)
     }
 
-    /// The chroma sampling of a planar class.
     const fn planar(self) -> Option<ChromaSampling> {
         match self {
             Self::Yuv422 => Some(ChromaSampling::Cs422),
@@ -394,7 +392,6 @@ impl QualityMeasurement {
 
 /// PSNR against 255 of a summed squared error over `samples` values.
 fn psnr(squared_error: f64, samples: usize) -> f64 {
-    // Sample counts stay far below the 2^53 an f64 counts exactly.
     let samples = u32::try_from(samples).map_or(f64::INFINITY, f64::from);
     10.0 * (255.0 * 255.0 * samples / squared_error).log10()
 }
@@ -628,7 +625,6 @@ fn ssim(source: &[f64], coded: &[f64], width: usize, height: usize) -> f64 {
     let (mut total, mut windows) = (0.0, 0.0);
     for top in (0..height.saturating_sub(WINDOW - 1)).step_by(WINDOW / 2) {
         for left in (0..width.saturating_sub(WINDOW - 1)).step_by(WINDOW / 2) {
-            // Sums of each image, of their squares, and of their products.
             let (mut sums, mut squares, mut product) = ([0.0; 2], [0.0; 2], 0.0);
             for y in top..top + WINDOW {
                 let row = y * width + left..y * width + left + WINDOW;
@@ -842,7 +838,6 @@ mod derive {
 
     /// Store the rows of a picture, `width` pixels each, as `class`.
     pub(super) fn samples(class: QualityClass, pixels: &[u8], width: usize) -> DecodedSamples {
-        // Only a class made from an RGB picture reads its pixels.
         let rgb = pixels.as_chunks::<3>().0;
         let deep = || deep(pixels);
         let deep_rgb = || deep().as_chunks::<3>().0.to_vec();
@@ -1124,7 +1119,6 @@ mod tests {
             assert!((green - f64::from(value) / 3.0).abs() <= f64::from(value) / 128.0);
             assert!(blue.abs() < f64::EPSILON);
         }
-        // The sRGB transfer function and its inverse.
         for encoded in [0.0_f32, 0.02, 0.2, 0.5, 1.0] {
             let display = light::display(f64::from(light::linear(encoded)));
             assert!((display - 255.0 * f64::from(encoded)).abs() < 1.0e-3);

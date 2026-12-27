@@ -154,8 +154,6 @@ mod tests {
             for offset in [step / 2, step / 8 * 3, 0, step - 1] {
                 let top = u64::from(VECTOR_QUANTIZATION_DOMAIN - 1 - offset.min(step - 1));
                 let step = u64::from(step);
-                // Each side of the first quotient boundaries, of the last
-                // ones in the vector domain, and of the domain's edge.
                 let magnitudes = [0, 1, step - 1, step, step + 1, 2 * step - 1, 2 * step]
                     .into_iter()
                     .chain([top / step * step, top - 1, top, top + 1, top + 2])
@@ -166,7 +164,6 @@ mod tests {
                     .chain([i32::MIN, i32::MAX])
                     .collect();
                 let step = u32::try_from(step).unwrap();
-                // Inside the domain, then one coefficient out of it.
                 let inside: Vec<i32> = coefficients
                     .iter()
                     .copied()

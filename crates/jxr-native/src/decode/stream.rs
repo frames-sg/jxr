@@ -475,7 +475,6 @@ impl<'a> PlaneStream<'a> {
         let last_row = rows.taken.end;
         let spread = threads.executor.if_worth(threads.read_ahead);
         let reconstruct = *reconstructing;
-        // Reconstructs a band and hands its strips on.
         let take_in =
             |strips: &mut PlaneStrips<'a>, arena: &CoefficientArena, band: Range<usize>| {
                 let last = band.end == last_row;

@@ -283,7 +283,6 @@ const fn subsampling(color: ColorFormat) -> Option<ChromaSampling> {
     }
 }
 
-/// The sample format of `OUTPUT_BITDEPTH` code `code`.
 fn sample_format(code: u8) -> Result<SampleFormat, NativeError> {
     crate::header::output_bit_depth(code)
         .map(OutputBitDepth::sample_format)
@@ -349,7 +348,6 @@ mod tests {
             assert_eq!(internal_color_code(color), Some(code));
             assert_eq!(color.component_count(), Some(components));
         }
-        // Output-only colour formats are never a plane's coded format.
         for color in [
             ColorFormat::Rgb,
             ColorFormat::Rgbe,

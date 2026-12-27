@@ -210,7 +210,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-/// Encode once, returning the file and the time the call took.
 fn time_encode(
     image: &SourceImage<'_>,
     request: &EncodeRequest,

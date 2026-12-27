@@ -277,7 +277,6 @@ impl CbphpState {
             self.previous_rows[component][x] = actual[component];
         }
 
-        // The part of each component's residual one group codes.
         let luma = |group: usize| residual[0] >> (group * 4) & 0x0f;
         let chroma = |component: usize, group: usize| match sampling {
             ChromaSampling::Cs444 => residual[component] >> (group * 4) & 0x0f,
@@ -693,7 +692,6 @@ mod tests {
             state >> 33
         };
         for components in [1_usize, 3, 4, 8, 16] {
-            // Sparse, dense, and mixed rows drive all three prediction states.
             let mut patterns = Vec::new();
             for y in 0..24 {
                 for _ in 0..width * components {
@@ -751,14 +749,11 @@ mod tests {
             state = Lcg::advance(state);
             ((state >> 33) & 0xffff) as u16
         };
-        // A chroma component has sixteen, eight, or four blocks.
         for (sampling, chroma_blocks) in [
             (ChromaSampling::Cs444, 0xffff_u16),
             (ChromaSampling::Cs422, 0x00ff),
             (ChromaSampling::Cs420, 0x000f),
         ] {
-            // Sparse, dense, and mixed rows; within each, some components are
-            // forced to zero so luma-only and chroma-only groups both occur.
             let mut patterns = Vec::new();
             for y in 0..30 {
                 for _ in 0..width {
@@ -809,8 +804,6 @@ mod tests {
 
     #[test]
     fn subsampled_residuals_invert_their_prediction_in_every_state() {
-        // Dense, sparse, and mixed runs move the shared state through
-        // prediction from neighbours, inversion, and no prediction.
         let mut state = 77_u64;
         let mut next = move || {
             state = Lcg::advance(state);

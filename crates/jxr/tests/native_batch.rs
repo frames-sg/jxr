@@ -475,7 +475,6 @@ fn metal_batch_pipelines_chunks_in_source_order() {
     let encoded: Arc<[u8]> = common::dc_only_luma_codestream(false, [0; 3]).into();
     let strict_metal = DecodeRequest::new(PixelFormat::U8(ChannelLayout::Luma))
         .with_backend(BackendRequest::Metal);
-    // Spans more than two pipeline chunks with one unparsable input mid-batch.
     let mut inputs = (0..70)
         .map(|_| EncodedImage::new(Arc::clone(&encoded), strict_metal.clone()))
         .collect::<Vec<_>>();

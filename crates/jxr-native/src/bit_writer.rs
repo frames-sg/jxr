@@ -179,7 +179,6 @@ mod tests {
             } else {
                 state & ((1_u64 << count) - 1)
             };
-            // High garbage bits must be ignored by the writer.
             writer.write_bits(state, count);
             expected.push((value, count));
         }
@@ -243,7 +242,6 @@ mod tests {
         bytes.shrink_to_fit();
         reserve_for(&mut bytes, 10, 0);
         assert_eq!(bytes.capacity(), 900);
-        // Room enough already: no change.
         reserve_for(&mut bytes, 100, 0);
         assert_eq!(bytes.capacity(), 900);
         reserve_for(&mut bytes, 500, 0);
@@ -256,10 +254,8 @@ mod tests {
         bytes.shrink_to_fit();
         reserve_for(&mut bytes, 10, 5_000);
         assert_eq!(bytes.capacity(), 5_000);
-        // A buffer with room does not grow to the expectation.
         reserve_for(&mut bytes, 10, 9_000);
         assert_eq!(bytes.capacity(), 5_000);
-        // Nor to less than what is asked, or an eighth.
         bytes.resize(4_990, 0);
         reserve_for(&mut bytes, 100, 5_010);
         assert_eq!(bytes.capacity(), 4_990 + 4_990 / 8);

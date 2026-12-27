@@ -163,7 +163,6 @@ mod tests {
 
     #[test]
     fn forward_conversions_invert_the_decoder_conversions() {
-        // Every parity combination and both extremes, unscaled and scaled.
         let values = [-1024, -1017, -128, -3, -2, -1, 0, 1, 2, 3, 127, 1016];
         let pairs = [
             (ColorFormat::Yuv(ChromaSampling::Cs444), ColorFormat::Rgb),
@@ -221,8 +220,6 @@ mod tests {
                         [coded[0], coded[1], coded[2]],
                         "{red} {green} {blue}"
                     );
-                    // The inverse of what the forward form produced: every
-                    // value a decoder of such a source reconstructs.
                     assert_eq!(
                         super::inverse_yuv_lanes([coded[0], coded[1], coded[2]]),
                         [red, green, blue]

@@ -352,7 +352,6 @@ mod tests {
                 exponent_bias: -2
             }
         );
-        // The black-is-one depth is a one-bit sample as well.
         assert_eq!(
             OutputBitDepth::Bit1Black.sample_format(),
             SampleFormat::Bit1

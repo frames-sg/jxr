@@ -579,7 +579,6 @@ mod tests {
         (0..width * height)
             .map(|index| {
                 state = Lcg::advance(state);
-                // A smooth ramp plus noise exercises DC, LP, and HP together.
                 let ramp = i32::try_from((index % width) * 3 + index / width * 5).unwrap();
                 ramp + ((state >> 40) % 512) as i32 - 256
             })
@@ -738,7 +737,6 @@ mod tests {
             for row in quantized..ready {
                 strip.quantize_rows(row..row + 1, &mut all).unwrap();
                 strip.release(row + 1);
-                // A released row is gone.
                 assert!(strip.quantize_rows(row..row + 1, &mut Vec::new()).is_err());
             }
             quantized = ready;
@@ -853,8 +851,6 @@ mod tests {
             )
             .unwrap();
         let mut output = Vec::new();
-        // Nothing is ready before any row arrives, nor a row whose
-        // neighbour below has not.
         assert!(strip.quantize_rows(0..1, &mut output).is_err());
         strip.append(32).copy_from_slice(&samples[..32 * 80]);
         assert_eq!(strip.advance(), Ok(0));
@@ -863,12 +859,10 @@ mod tests {
         assert!(strip.quantize_rows(0..2, &mut output).is_err());
         strip.quantize_rows(0..1, &mut output).unwrap();
         assert_eq!(output.len(), 5);
-        // Quantizing appends.
         strip.quantize_rows(0..1, &mut output).unwrap();
         assert_eq!(output[..5], output[5..]);
         strip.release(1);
         assert!(strip.quantize_rows(0..1, &mut output).is_err());
-        // Releasing what is not ready keeps it.
         strip.release(7);
         assert_eq!(strip.held(), 16..48);
     }
@@ -876,7 +870,6 @@ mod tests {
     #[test]
     fn a_band_is_quantized_as_its_quantizer_divides_and_a_step_of_one_changes_nothing() {
         let extremes = [0, 1, -1, 7, -8, 1_000, -1_001, i32::MAX, i32::MIN];
-        // Within the vector domain, and a band one coefficient leaves.
         let inside: [i32; 16] = core::array::from_fn(|index| {
             let value = i32::try_from(index * index * 997).unwrap();
             if index % 2 == 0 { value } else { -value }
@@ -964,7 +957,6 @@ mod tests {
 
     #[test]
     fn doubled_low_bands_halve_the_dc_and_low_pass_coefficients() {
-        // A unit step doubled, rounding to nearest.
         let two = Quantizer::new(2).unwrap();
         for shape in SHAPES {
             let plain = shaped_config(shape, OverlapMode::Two, TilePartition::single(5, 3));
@@ -1015,10 +1007,8 @@ mod tests {
                 for macroblock in &macroblocks {
                     assert!(macroblock.dc_low_pass[blocks..].iter().all(|&v| v == 0));
                     assert!(macroblock.high_pass[blocks * 16..].iter().all(|&v| v == 0));
-                    // Element zero of every block belongs to the DC/LP array.
                     assert!(macroblock.high_pass.iter().step_by(16).all(|&v| v == 0));
                 }
-                // The present entries do carry the noisy plane.
                 assert!(macroblocks.iter().any(|macroblock| {
                     macroblock.dc_low_pass[blocks - 1] != 0
                         && macroblock.high_pass[(blocks - 1) * 16 + 1..blocks * 16]
@@ -1064,7 +1054,6 @@ mod tests {
             result,
             Err(ReconstructionError::InvalidPlaneGeometry(_))
         ));
-        // A full-resolution plane is not a 4:2:0 chroma plane of the same grid.
         let chroma = shaped_config((2, 2), OverlapMode::None, TilePartition::single(5, 3));
         let result = analyze_component(vec![0; 80 * 48], &chroma, UNIT, BandPresence::All, cpu());
         assert!(matches!(

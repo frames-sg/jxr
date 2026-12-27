@@ -43,14 +43,11 @@ impl Pattern<'_> {
 
     pub(super) fn value(&mut self) -> u32 {
         match self.kind {
-            // One value everywhere.
             1 => self.step,
-            // A slow ramp, which prediction follows.
             2 => {
                 self.state = self.state.wrapping_add(u64::from(self.step >> 6));
                 low32(self.state)
             }
-            // The extremes of the range.
             3 => {
                 if self.noise() & 1 == 0 {
                     0
@@ -58,7 +55,6 @@ impl Pattern<'_> {
                     u32::MAX
                 }
             }
-            // The input's own bytes, four to a value.
             4 if !self.raw.is_empty() => {
                 let bytes = std::array::from_fn(|_| {
                     let byte = self.raw[self.position % self.raw.len()];

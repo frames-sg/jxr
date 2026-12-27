@@ -36,7 +36,6 @@ pub(crate) struct TileRegion {
 }
 
 impl TileRegion {
-    /// The macroblock at `(x, y)` of the rectangle, in one component.
     fn macroblock<'a>(
         &self,
         macroblocks: &'a [QuantizedMacroblock],

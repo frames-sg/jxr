@@ -557,8 +557,6 @@ mod tests {
             } else {
                 HpScanDirection::Vertical
             };
-            // Exercise empty, truncated, malformed, and complete blocks while
-            // carrying adaptive history across successful and failed packets.
             let bit_length = iteration % 257;
             let mut reader = PacketBitReader::with_bit_length(&bytes, bit_length).unwrap();
             let mut direct_reader = reader.clone();
@@ -595,7 +593,6 @@ mod tests {
                 }
                 Err(error) => {
                     assert_eq!(direct, Err(error));
-                    // A failed tile discards the partially updated direct scan.
                     failures += 1;
                 }
             }

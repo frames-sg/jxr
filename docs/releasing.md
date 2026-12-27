@@ -321,3 +321,19 @@ requires `fearless_simd` 1.1 or newer. See [issue #33](https://github.com/frames
 The workspace and published crates both use the J2K 0.14 line from crates.io.
 Publish `jxr-native` 0.5.3, then `jxr` 0.5.3, followed by `jxr-image` 0.5.3
 and `jxr-mpsgraph` 0.6.3 to carry the fix through their exact JXR dependencies.
+
+## 0.6.0 release line
+
+`jxr-core` re-exports `BackendKind`, `BackendRequest` and `Rect` from
+`j2k-core`. Cargo treats the 0.14 and 0.15 versions of each type as distinct.
+Applications using J2K 0.15 should upgrade to JXR 0.6 and, if used,
+`jxr-mpsgraph` 0.7. The codec implementation is unchanged.
+
+The minimum version of `j2k-core`, `j2k-metal-support` and
+`j2k-mpsgraph-support` is 0.15.1. Compatible 0.15 patch releases are allowed.
+Run `cargo tree -i j2k-core` in the consuming application to verify that
+both libraries resolve to the same version.
+
+Publish `jxr-core`, `jxr-native`, `jxr-metal`, `jxr-cuda`, `jxr` and
+`jxr-image` at 0.6.0 in that order, followed by `jxr-mpsgraph` 0.7.0.
+`jxr-math` stays at 0.2.1 because it has no J2K dependency.

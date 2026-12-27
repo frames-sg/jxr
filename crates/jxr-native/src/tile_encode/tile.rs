@@ -335,7 +335,6 @@ impl TileWriter {
         Ok(storage)
     }
 
-    /// The tile's packets apart from the planes and buffers it holds.
     fn into_parts(self) -> (TilePackets, TileStorage) {
         (
             self.packets,
@@ -358,7 +357,6 @@ struct TileStorage {
 }
 
 impl TileStorage {
-    /// The storage, for the next tile.
     fn into_scratch(self) -> TileScratch {
         TileScratch {
             buffers: self.buffers,
@@ -388,8 +386,6 @@ struct Plane {
 }
 
 impl Plane {
-    /// The state a plane of `components` components coded in
-    /// `options.colour` starts a tile with.
     fn new(
         components: usize,
         tile: TileShape,
@@ -433,7 +429,6 @@ impl Plane {
         })
     }
 
-    /// The plane's storage, for the next tile.
     fn into_scratch(self) -> PlaneScratch {
         PlaneScratch {
             coded: self.coded,
@@ -699,7 +694,6 @@ mod tests {
         height: 1,
     };
 
-    /// The packets of the one-macroblock tile of `components`.
     fn encode(
         components: &[Vec<QuantizedMacroblock>],
         colour: ColorFormat,
@@ -747,7 +741,6 @@ mod tests {
             assert_eq!(ComponentSyntax::new(colour), Ok(syntax));
             assert_eq!(syntax.components(), count);
             assert!(encode(&components(count), colour).is_ok());
-            // A plane must supply exactly the components its format codes.
             assert_eq!(
                 encode(&components(count + 1), colour),
                 Err(TileEncodeError::InvalidInput("component count"))
@@ -791,9 +784,6 @@ mod tests {
 
     #[test]
     fn scratch_left_by_one_tile_does_not_change_the_next() {
-        // Tiles of different shapes, formats, and packet layouts through
-        // one scratch, as a worker codes them: larger after smaller, fewer
-        // components after more, with and without an alpha plane.
         let mut scratch = TileScratch::default();
         for (round, (colour, count, width, height, alpha, mode)) in [
             (
@@ -852,8 +842,6 @@ mod tests {
             let reused =
                 encode_tile(&components, alpha.as_deref(), tile, options, &mut scratch).unwrap();
             assert_eq!(reused, fresh, "tile {round}");
-            // A packet takes exactly the storage it needs; the buffers it
-            // was written in stay with the scratch.
             assert!(
                 reused
                     .iter()
@@ -864,8 +852,6 @@ mod tests {
                 fresh.len().max(scratch.buffers.len())
             );
         }
-        // What the scratch keeps is two rows of its widest tile, which is
-        // five macroblocks wide, and not a tile.
         assert!(
             scratch
                 .primary
@@ -896,8 +882,6 @@ mod tests {
 
     #[test]
     fn a_tile_coded_band_by_band_writes_the_packets_of_the_whole_tile() {
-        // A tile three macroblocks wide, two in from the left of an image
-        // five wide, coded from bands that hold only their own rows.
         const IMAGE_WIDTH: usize = 5;
         let (x, width, height) = (2, 3, 7);
         let bands: [&[usize]; 4] = [&[1; 7], &[2, 2, 2, 1], &[3, 4], &[7]];
@@ -953,8 +937,6 @@ mod tests {
                         "{colour:?} {mode:?} alpha {} bands {rows:?} lent output {lend}",
                         alpha.is_some()
                     );
-                    // Packets follow whatever the output already holds,
-                    // whether it is lent to the first packet or not.
                     let mut output = vec![0xa5];
                     let lent = lend.then(|| core::mem::take(&mut output));
                     let mut writer =
@@ -1016,7 +998,6 @@ mod tests {
             )
         };
         let invalid = Err(TileEncodeError::InvalidInput("tile rows"));
-        // More rows than the tile has left, or a band of another width.
         let mut writer = begin().unwrap();
         writer.push_rows(&components, None, rows(2)).unwrap();
         assert_eq!(writer.push_rows(&components, None, rows(2)), invalid);
@@ -1025,12 +1006,10 @@ mod tests {
             ..rows(1)
         };
         assert_eq!(writer.push_rows(&components, None, narrow), invalid);
-        // A plane the tile does not code.
         assert_eq!(
             writer.push_rows(&components, Some(&components[0]), rows(1)),
             Err(TileEncodeError::InvalidInput("component count"))
         );
-        // A tile is finished only once all of its rows are coded.
         let mut output = Vec::new();
         assert!(matches!(
             writer.finish(&mut output, &mut Vec::new()),
@@ -1041,7 +1020,6 @@ mod tests {
         let mut lengths = Vec::new();
         writer.finish(&mut output, &mut lengths).unwrap();
         assert_eq!(lengths, [output.len()]);
-        // A tile lent the output gives it back only to an empty one.
         let lent = Some(core::mem::take(&mut output));
         let mut writer = TileWriter::begin(
             shape,

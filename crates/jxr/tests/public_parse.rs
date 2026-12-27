@@ -181,10 +181,9 @@ fn decode_u8(bytes: &[u8], layout: ChannelLayout, alpha: AlphaHandling) -> Vec<u
     samples
 }
 
-// Regression for frames-sg/jxr#29: JXRLib writers (e.g. ImageMagick) emit an
-// unscaled lossless alpha plane beside a scaled primary plane. SCALED_FLAG is a
-// per-plane field, so each plane must decode with its own value, in either
-// direction.
+// JXRLib writers (e.g. ImageMagick) emit an unscaled lossless alpha plane
+// beside a scaled primary plane. SCALED_FLAG is per-plane, so each plane must
+// decode with its own value, in either direction.
 #[test]
 fn separate_alpha_plane_decodes_with_its_own_scaled_flag() {
     for (primary_scaled, alpha_scaled) in [(true, false), (false, true)] {

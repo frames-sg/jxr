@@ -198,11 +198,9 @@ mod tests {
         }
     }
 
-    /// Writes one tile of the planes of `planes` and reads it back.
     fn check_tile(planes: TilePlanes<'_>, trim_flexbits: Option<u8>, case: &str) {
         let (colour, bands) = (planes.primary_colour, planes.primary_bands);
         let components: Vec<Vec<QuantizedMacroblock>> = plane_macroblocks(colour, bands);
-        // Alpha coefficients unrelated to the primary plane's.
         let alpha = planes.alpha.map(|_| macroblocks(4_242, bands));
         let tile = TileRegion {
             stride: TILE_WIDTH,
@@ -222,7 +220,6 @@ mod tests {
             primary: primary_state,
             alpha: alpha_state,
         } = encode_tile_with_state(&components, alpha.as_deref(), tile, options).unwrap();
-        // A spatial-mode tile is one packet.
         let [packet] = <[Vec<u8>; 1]>::try_from(packets).unwrap();
 
         let mut rows = SpatialRows::open(&packet, planes, TILE_WIDTH).unwrap();

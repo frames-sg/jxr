@@ -57,40 +57,37 @@ level, and a lossless result must equal its source. Every CMYK source is
 also coded as `CMYKDIRECT`, whose raw output T.835 writes one plane after
 another; the comparison arranges the Rust decoder's samples the same way.
 
-Eleven of the settings are frequency mode: every band set, trimmed flexbits,
-soft and hard tiles, every overlap mode, lossless and lossy. They are part
-of the matrix, so each runs in every coded form of a source described below.
-A frequency-mode file must also declare that layout and decode in the Rust
-decoder at a quarter and a sixteenth of its size, to an image of the reduced
-dimensions; T.835 has no reduced output to compare those samples with. The
-decoder documents the reduced requests it does not serve, a quarter of an
-image without a low-pass band and a sixteenth of subsampled planar YUV
-output, and only those may fail.
+Eleven settings use frequency mode, covering every band set, trimmed
+flexbits, soft and hard tiles, every overlap mode, and lossless and lossy
+coding. Each runs in every coded form below. The file must declare frequency
+mode and the Rust decoder must produce correctly sized quarter- and
+sixteenth-scale images. T.835 has no reduced output for sample comparison.
+Only the decoder's documented exclusions may fail: quarter scale without a
+low-pass band, and sixteenth-scale subsampled planar YUV.
 
-Every RGB, RGBE and YUV 4:4:4 source runs each setting at 4:2:2 and at 4:2:0
-chroma as well as at 4:4:4. The encoder discards chroma resolution there, so
-those results are compared between the decoders but not with the source.
-The T.835 software asserts that second-level overlap of subsampled chroma is
-not used in an image, or under hard tiling in a tile, one macroblock wide;
-for such a setting the check requires the encoder to refuse the request and
-counts the refusal as a pass. Only a request that names the overlap mode can
-ask for that: a quality leaves the mode to the encoder, which codes such an
-image with first-level overlap, and one setting, quality 3 in hard tiles one
-macroblock wide, is there to show it. YUV sources are coded at their own sampling from the planes the Rust
-decoder returns, with the bit depth and chroma centering their file declares.
-T.835 writes YUV output plane by plane, like `CMYKDIRECT`.
+Every RGB, RGBE, and YUV 4:4:4 source runs each setting with 4:4:4, 4:2:2,
+and 4:2:0 chroma. Subsampling discards source resolution, so only the two
+decoders are compared. YUV sources use the decoder's planes at the file's
+declared sampling, bit depth, and chroma centering. T.835 writes YUV output
+plane by plane, like `CMYKDIRECT`.
 
-Every source with alpha runs each setting with separate and with integrated
-alpha, and seven more settings in each mode, two of them frequency mode, that
-quantize the alpha plane apart from the colour; a lossless alpha plane must
-equal its source whatever the colour beside it uses. Settings that trim flexbits run with separate alpha
-only: T.835 reads an integrated alpha plane as untrimmed and fails on such a
-tile, its own encoder's included, so the encoder refuses the combination. For
-a `CMYKDIRECT` or YUV image with separate alpha T.835 appends the alpha
-image's own output, the alpha plane followed by a plane for each further
-colour channel, and the comparison expects those: three empty planes after
-`CMYKDIRECT`, and after YUV two planes of the chroma planes' size holding
-the mid-range value of the sample depth.
+T.835 forbids second-level overlap for subsampled chroma in a one-macroblock
+wide image, or tile under hard tiling. An explicit request for that
+combination must be refused, which counts as a pass. Quality settings leave
+overlap selection to the encoder; quality 3 with one-macroblock hard tiles
+checks that it selects first-level overlap.
+
+Every alpha source runs each setting in separate and integrated modes, plus
+seven per-mode settings (two frequency mode) with independent alpha
+quantization. Lossless alpha must equal its source regardless of colour
+quantization.
+
+Flexbits trimming runs only with separate alpha. T.835 reads integrated
+alpha as untrimmed and fails even on its own encoder's output, so JXR refuses
+that combination. For separate-alpha `CMYKDIRECT` or YUV, T.835 appends the
+alpha image's output. The comparison expects its alpha plane followed by
+three empty planes for `CMYKDIRECT`, or two chroma-sized planes filled with
+the sample depth's mid-range value for YUV.
 
 `--keep DIR` saves each source's files in a subdirectory named for the
 source. If that name is already in use, the checker appends `-2`, `-3`,
