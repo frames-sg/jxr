@@ -112,7 +112,7 @@ dependencies = [
 
 [[package]]
 name = "jxr"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "jxr-core",
  "jxr-cuda",
@@ -153,7 +153,7 @@ version = "0.2.1"
 
 [[package]]
 name = "jxr-native"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "fearless_simd",
  "jxr-core",

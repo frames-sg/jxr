@@ -10,7 +10,7 @@ homepage.workspace = true
 publish = false
 
 [dependencies]
-jxr = { path = "../jxr", version = "=0.6.0" }
+jxr = { path = "../jxr", version = "=0.6.1" }
 
 [lints]
 workspace = true

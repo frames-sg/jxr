@@ -337,3 +337,21 @@ both libraries resolve to the same version.
 Publish `jxr-core`, `jxr-native`, `jxr-metal`, `jxr-cuda`, `jxr` and
 `jxr-image` at 0.6.0 in that order, followed by `jxr-mpsgraph` 0.7.0.
 `jxr-math` stays at 0.2.1 because it has no J2K dependency.
+
+## 0.6.1 patch release
+
+- Annex-A images coded as YONLY can declare integer RGB output. Callers can
+  request `Luma` or `LumaAlpha` directly at unpacked integer depths, or decode
+  to RGB with the luma value in all three channels. See
+  [issue #35](https://github.com/frames-sg/jxr/issues/35).
+- For interleaved alpha, a known pixel format determines whether the colour
+  samples are premultiplied. This lets JXR read premultiplied JXRLib images
+  with the codestream flag clear without multiplying the samples twice. See
+  [issue #36](https://github.com/frames-sg/jxr/issues/36).
+- The Annex-A writer rejects a straight-alpha format paired with an interleaved
+  stream marked premultiplied. With separate alpha, neither input stream may
+  declare interleaved or premultiplied alpha. See
+  [issue #40](https://github.com/frames-sg/jxr/issues/40).
+
+Publish `jxr-native` 0.6.1, then `jxr` 0.6.1, followed by `jxr-image` 0.6.1
+and `jxr-mpsgraph` 0.7.1 to carry the fixes through their exact dependencies.
