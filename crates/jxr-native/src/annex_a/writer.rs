@@ -193,7 +193,7 @@ fn complete(
     write_directory(output, payloads, options, layout)?;
     output[layout.pixel_format_offset..layout.pixel_format_offset + 16]
         .copy_from_slice(&options.pixel_format_guid);
-    parse_codestream(output)?;
+    crate::codestream::parse_annex_a_codestream(output, false)?;
     Ok(())
 }
 

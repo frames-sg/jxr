@@ -1,7 +1,7 @@
 //! Annex-A pixel-format GUID classification and codestream consistency checks.
 
 use jxr_core::{
-    AnnexABitDepth, AnnexAChannelOrder, AnnexAPixelFamily, AnnexAPixelFormat,
+    AnnexABitDepth, AnnexAChannelOrder, AnnexANumericKind, AnnexAPixelFamily, AnnexAPixelFormat,
     AnnexAPixelFormatDescriptor, ChannelLayout, ChromaSampling, OutputBitDepth, PixelFormat,
 };
 
@@ -126,7 +126,10 @@ pub(crate) fn annex_a_format_for(
     })
 }
 
-pub(crate) fn validate_annex_a_pixel_format(parsed: &ParsedCodestream) -> Result<(), NativeError> {
+pub(crate) fn validate_annex_a_pixel_format(
+    parsed: &ParsedCodestream,
+    allow_luma_rgb: bool,
+) -> Result<(), NativeError> {
     let Some(annex) = &parsed.annex_a else {
         return Ok(());
     };
@@ -142,7 +145,13 @@ pub(crate) fn validate_annex_a_pixel_format(parsed: &ParsedCodestream) -> Result
         return Err(invalid("Annex-A pixel format bit depth"));
     }
     let primary_components = u16::from(format.channels - u8::from(format.alpha));
-    if parsed.headers.primary.components != primary_components {
+    // WHY: JXRLib writes YONLY with an RGB GUID. T.832 Table 183 defines
+    // this conversion for integer RGB, but A.7.18 still binds writers to the GUID's count.
+    let luma_rgb = allow_luma_rgb
+        && parsed.headers.primary.internal_color_format == 0
+        && format.family == AnnexAPixelFamily::Rgb
+        && format.numeric != AnnexANumericKind::Float;
+    if parsed.headers.primary.components != primary_components && !luma_rgb {
         return Err(invalid("Annex-A pixel format component count"));
     }
     let integrated_alpha = parsed.headers.alpha.as_ref();

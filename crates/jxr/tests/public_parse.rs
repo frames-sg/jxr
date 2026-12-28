@@ -67,7 +67,7 @@ fn native_reduction_rejects_spatially_interleaved_packets() {
     assert_eq!(error.kind, JxrErrorKind::Unsupported);
 }
 
-fn annex_a_with_icc(codestream: &[u8]) -> Vec<u8> {
+fn annex_a_with_icc(codestream: &[u8], guid: [u8; 16]) -> Vec<u8> {
     const ICC: &[u8] = b"icc!";
     const ENTRY_COUNT: u16 = 6;
     const GUID_OFFSET: u32 = 96;
@@ -97,6 +97,7 @@ fn annex_a_with_icc(codestream: &[u8]) -> Vec<u8> {
         bytes[offset + 4..offset + 8].copy_from_slice(&count.to_le_bytes());
         bytes[offset + 8..offset + 12].copy_from_slice(&value.to_le_bytes());
     }
+    bytes[GUID_OFFSET as usize..ICC_OFFSET as usize].copy_from_slice(&guid);
     bytes[ICC_OFFSET as usize..ICC_OFFSET as usize + ICC.len()].copy_from_slice(ICC);
     bytes[IMAGE_OFFSET as usize..].copy_from_slice(codestream);
     bytes
@@ -104,7 +105,7 @@ fn annex_a_with_icc(codestream: &[u8]) -> Vec<u8> {
 
 #[test]
 fn borrowed_and_owned_views_expose_embedded_icc_bytes() {
-    let bytes = annex_a_with_icc(&minimal_raw_codestream());
+    let bytes = annex_a_with_icc(&minimal_raw_codestream(), [0; 16]);
     let view = JxrView::parse(&bytes).unwrap();
     assert_eq!(view.icc_profile(), Some(b"icc!".as_slice()));
 
@@ -179,6 +180,58 @@ fn decode_u8(bytes: &[u8], layout: ChannelLayout, alpha: AlphaHandling) -> Vec<u
         panic!("expected U8 output");
     };
     samples
+}
+
+const BGR24: [u8; 16] = *b"\x24\xc3\xdd\x6f\x03\x4e\xfe\x4b\xb1\x85\x3d\x77\x76\x8d\xc9\x0c";
+
+#[test]
+fn annex_a_accepts_luma_as_integer_rgb_only_on_read() {
+    let mut primary = common::dc_only_luma_codestream(false, NONZERO_DC_MACROBLOCK);
+    let gray = decode_u8(&primary, ChannelLayout::Luma, AlphaHandling::Drop);
+    primary[11] = 0x71;
+    let file = annex_a_with_icc(&primary, BGR24);
+    let rgb = decode_u8(&file, ChannelLayout::Rgb, AlphaHandling::Drop);
+    assert_eq!(rgb, gray.iter().flat_map(|&y| [y; 3]).collect::<Vec<_>>());
+    assert_eq!(
+        decode_u8(&file, ChannelLayout::Luma, AlphaHandling::Preserve),
+        gray
+    );
+
+    let options = AnnexAWriteOptions::new(16, 16, BGR24);
+    assert_eq!(
+        write_annex_a(&primary, &options).unwrap_err().kind,
+        JxrErrorKind::InvalidSyntax
+    );
+}
+
+#[test]
+fn luma_with_rgb_output_preserves_alpha_in_luma_alpha_layout() {
+    let mut primary = common::dc_only_luma_codestream(false, NONZERO_DC_MACROBLOCK);
+    let alpha = common::dc_only_luma_codestream(false, [0; 3]);
+    let gray = decode_u8(&primary, ChannelLayout::Luma, AlphaHandling::Drop);
+    primary[11] = 0x71;
+    let options = AnnexAWriteOptions::new(16, 16, [0xa5; 16]).with_separate_alpha(&alpha);
+    let file = write_annex_a(&primary, &options).unwrap();
+    let samples = decode_u8(&file, ChannelLayout::LumaAlpha, AlphaHandling::Preserve);
+    assert_eq!(
+        samples,
+        gray.iter().flat_map(|&y| [y, 128]).collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn annex_a_rejects_luma_as_three_generic_channels_or_float_rgb() {
+    let mut primary = common::dc_only_luma_codestream(false, [0; 3]);
+    for (output, code) in [(0x61, 0x20), (0x74, 0x3b)] {
+        primary[11] = output;
+        let mut guid = BGR24;
+        guid[15] = code;
+        let file = annex_a_with_icc(&primary, guid);
+        assert_eq!(
+            JxrView::parse(&file).unwrap_err().kind,
+            JxrErrorKind::InvalidSyntax
+        );
+    }
 }
 
 // JXRLib writers (e.g. ImageMagick) emit an unscaled lossless alpha plane
