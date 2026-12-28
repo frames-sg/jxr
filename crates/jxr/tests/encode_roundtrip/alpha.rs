@@ -307,56 +307,6 @@ fn premultiplied_sources_are_declared_and_reported_premultiplied() {
 }
 
 #[test]
-fn container_premultiplication_overrides_the_integrated_alpha_codestream_flag() {
-    let (width, height) = (37_u32, 21_u32);
-    let format = PixelFormat::U8(ChannelLayout::Bgra);
-    let source = multichannel_samples(width, height, 4, false, 154);
-
-    // `GUID_PKPixelFormat32bppBGRA` and `GUID_PKPixelFormat32bppPBGRA`.
-    let containers = [(0x0f, false), (0x10, true)];
-
-    for codestream_premultiplied in [false, true] {
-        let image = SourceImage::new(width, height, format, SourceSamples::from(&source))
-            .unwrap()
-            .with_premultiplied_alpha(codestream_premultiplied)
-            .unwrap();
-        let request = EncodeRequest::lossless().with_alpha_mode(AlphaMode::Integrated);
-        let codestream = encode_codestream(&image, &request).unwrap();
-        let raw = JxrView::parse(&codestream).unwrap();
-
-        assert_eq!(raw.info().premultiplied_alpha, codestream_premultiplied);
-
-        for (code, container_premultiplied) in containers {
-            let mut guid = *b"\x24\xc3\xdd\x6f\x03\x4e\xfe\x4b\xb1\x85\x3d\x77\x76\x8d\xc9\x00";
-            guid[15] = code;
-
-            let options = AnnexAWriteOptions::new(width, height, guid);
-            let file = write_annex_a(&codestream, &options).unwrap();
-            let case = format!(
-                "container {container_premultiplied} codestream {codestream_premultiplied}"
-            );
-            let view = JxrView::parse(&file).unwrap();
-            let decoded = view.decoder().decode(&DecodeRequest::new(format)).unwrap();
-
-            assert_eq!(decoded.samples, source, "{case}");
-            assert_eq!(
-                decoded.info.premultiplied_alpha, container_premultiplied,
-                "{case}"
-            );
-
-            let premultiply = DecodeRequest::new(format).with_alpha(AlphaHandling::Premultiply);
-            let premultiplied = view.decoder().decode(&premultiply).unwrap();
-
-            assert_eq!(
-                premultiplied.samples == source,
-                container_premultiplied,
-                "{case}"
-            );
-        }
-    }
-}
-
-#[test]
 fn premultiplied_declarations_need_alpha_and_a_container_format() {
     let pixels = [0_u8; 4 * 4 * 5];
     let rgb = PixelFormat::U8(ChannelLayout::Rgb);

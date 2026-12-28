@@ -185,6 +185,51 @@ fn decode_u8(bytes: &[u8], layout: ChannelLayout, alpha: AlphaHandling) -> Vec<u
 const BGR24: [u8; 16] = *b"\x24\xc3\xdd\x6f\x03\x4e\xfe\x4b\xb1\x85\x3d\x77\x76\x8d\xc9\x0c";
 
 #[test]
+fn container_premultiplication_overrides_the_integrated_alpha_codestream_flag() {
+    use jxr::{AlphaMode, EncodeRequest, SourceImage, SourceSamples, encode_codestream};
+
+    let format = PixelFormat::U8(ChannelLayout::Bgra);
+    let source = [100, 80, 40, 128].repeat(16 * 16);
+    let multiplied = [50, 40, 20, 128].repeat(16 * 16);
+    let request = EncodeRequest::lossless().with_alpha_mode(AlphaMode::Integrated);
+    for flag in [false, true] {
+        let image = SourceImage::new(16, 16, format, SourceSamples::U8(&source))
+            .unwrap()
+            .with_premultiplied_alpha(flag)
+            .unwrap();
+        let stream = encode_codestream(&image, &request).unwrap();
+        assert_eq!(
+            JxrView::parse(&stream).unwrap().info().premultiplied_alpha,
+            flag
+        );
+
+        for (code, premultiplied) in [(0x0f, false), (0x10, true)] {
+            let mut guid = BGR24;
+            guid[15] = code;
+            let file = annex_a_with_icc(&stream, guid);
+            let view = JxrView::parse(&file).unwrap();
+            assert_eq!(view.info().premultiplied_alpha, premultiplied);
+            assert_eq!(
+                decode_u8(&file, ChannelLayout::Bgra, AlphaHandling::Preserve),
+                source
+            );
+            let pixels = decode_u8(&file, ChannelLayout::Bgra, AlphaHandling::Premultiply);
+            assert_eq!(&pixels, if premultiplied { &source } else { &multiplied });
+
+            let wrapped = write_annex_a(&stream, &AnnexAWriteOptions::new(16, 16, guid));
+            if flag && !premultiplied {
+                assert_eq!(wrapped.unwrap_err().kind, JxrErrorKind::InvalidSyntax);
+            } else {
+                assert_eq!(
+                    JxrView::parse(&wrapped.unwrap()).unwrap().codestream(),
+                    stream
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn annex_a_accepts_luma_as_integer_rgb_only_on_read() {
     let mut primary = common::dc_only_luma_codestream(false, NONZERO_DC_MACROBLOCK);
     let gray = decode_u8(&primary, ChannelLayout::Luma, AlphaHandling::Drop);

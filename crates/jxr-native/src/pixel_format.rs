@@ -126,9 +126,15 @@ pub(crate) fn annex_a_format_for(
     })
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AnnexAUse {
+    Read,
+    Write,
+}
+
 pub(crate) fn validate_annex_a_pixel_format(
     parsed: &ParsedCodestream,
-    allow_luma_rgb: bool,
+    usage: AnnexAUse,
 ) -> Result<(), NativeError> {
     let Some(annex) = &parsed.annex_a else {
         return Ok(());
@@ -147,7 +153,7 @@ pub(crate) fn validate_annex_a_pixel_format(
     let primary_components = u16::from(format.channels - u8::from(format.alpha));
     // WHY: JXRLib writes YONLY with an RGB GUID. T.832 Table 183 defines
     // this conversion for integer RGB, but A.7.18 still binds writers to the GUID's count.
-    let luma_rgb = allow_luma_rgb
+    let luma_rgb = usage == AnnexAUse::Read
         && parsed.headers.primary.internal_color_format == 0
         && format.family == AnnexAPixelFamily::Rgb
         && format.numeric != AnnexANumericKind::Float;
@@ -162,6 +168,13 @@ pub(crate) fn validate_annex_a_pixel_format(
     let actual_alpha = integrated_alpha.is_some() || separate_alpha.is_some();
     if actual_alpha != format.alpha {
         return Err(invalid("Annex-A pixel format alpha declaration"));
+    }
+    if usage == AnnexAUse::Write
+        && parsed.separate_alpha_headers.is_none()
+        && image.flags.premultiplied_alpha()
+        && !format.premultiplied_alpha
+    {
+        return Err(invalid("Annex-A pixel format premultiplied alpha"));
     }
     if integrated_alpha
         .into_iter()
@@ -178,10 +191,7 @@ pub(crate) fn validate_annex_a_pixel_format(
     Ok(())
 }
 
-/// Whether the colour samples are premultiplied by alpha.
-///
-/// A known container format decides, because some encoders write
-/// premultiplied formats without setting `PREMULTIPLIED_ALPHA_FLAG` in the codestream.
+// WHY: JXRLib leaves the codestream flag clear even for premultiplied formats.
 pub(crate) fn source_is_premultiplied(parsed: &ParsedCodestream) -> bool {
     if let Some(annex) = &parsed.annex_a
         && let AnnexAPixelFormat::Known(format) =
