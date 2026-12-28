@@ -4,7 +4,7 @@ use core::ops::Range;
 
 use crate::{
     AnnexAImage, CodestreamDirectory, NativeError, ParsedHeaders, parse_annex_a,
-    parse_codestream_headers,
+    parse_codestream_headers, pixel_format::AnnexAUse,
 };
 
 /// Parsed JPEG XR codestream and optional Annex-A metadata.
@@ -38,12 +38,12 @@ pub fn parse_codestream(bytes: &[u8]) -> Result<ParsedCodestream, NativeError> {
             annex_a: None,
         });
     }
-    parse_annex_a_codestream(bytes, true)
+    parse_annex_a_codestream(bytes, AnnexAUse::Read)
 }
 
 pub(crate) fn parse_annex_a_codestream(
     bytes: &[u8],
-    allow_luma_rgb: bool,
+    usage: AnnexAUse,
 ) -> Result<ParsedCodestream, NativeError> {
     let annex_a = parse_annex_a(bytes)?;
     let range = annex_a.codestream_range.clone();
@@ -65,7 +65,7 @@ pub(crate) fn parse_annex_a_codestream(
         separate_alpha_directory,
         annex_a: Some(annex_a),
     };
-    crate::pixel_format::validate_annex_a_pixel_format(&parsed, allow_luma_rgb)?;
+    crate::pixel_format::validate_annex_a_pixel_format(&parsed, usage)?;
     Ok(parsed)
 }
 

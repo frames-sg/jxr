@@ -2,7 +2,7 @@
 
 use jxr_core::Orientation;
 
-use crate::{NativeError, parse_codestream};
+use crate::{NativeError, parse_codestream, pixel_format::AnnexAUse};
 
 const TAG_ICC_PROFILE: u16 = 0x8773;
 const TAG_PIXEL_FORMAT: u16 = 0xBC01;
@@ -193,7 +193,7 @@ fn complete(
     write_directory(output, payloads, options, layout)?;
     output[layout.pixel_format_offset..layout.pixel_format_offset + 16]
         .copy_from_slice(&options.pixel_format_guid);
-    crate::codestream::parse_annex_a_codestream(output, false)?;
+    crate::codestream::parse_annex_a_codestream(output, AnnexAUse::Write)?;
     Ok(())
 }
 

@@ -111,7 +111,7 @@ impl HeaderFlags {
     pub const fn red_blue_not_swapped(self) -> bool {
         self.0 & Self::RED_BLUE_NOT_SWAPPED != 0
     }
-    /// Whether primary samples are already premultiplied by alpha.
+    /// Whether the codestream declares primary samples premultiplied by alpha.
     #[must_use]
     pub const fn premultiplied_alpha(self) -> bool {
         self.0 & Self::PREMULTIPLIED_ALPHA != 0

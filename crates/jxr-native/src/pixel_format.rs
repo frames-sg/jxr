@@ -126,9 +126,15 @@ pub(crate) fn annex_a_format_for(
     })
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AnnexAUse {
+    Read,
+    Write,
+}
+
 pub(crate) fn validate_annex_a_pixel_format(
     parsed: &ParsedCodestream,
-    allow_luma_rgb: bool,
+    usage: AnnexAUse,
 ) -> Result<(), NativeError> {
     let Some(annex) = &parsed.annex_a else {
         return Ok(());
@@ -147,7 +153,7 @@ pub(crate) fn validate_annex_a_pixel_format(
     let primary_components = u16::from(format.channels - u8::from(format.alpha));
     // WHY: JXRLib writes YONLY with an RGB GUID. T.832 Table 183 defines
     // this conversion for integer RGB, but A.7.18 still binds writers to the GUID's count.
-    let luma_rgb = allow_luma_rgb
+    let luma_rgb = usage == AnnexAUse::Read
         && parsed.headers.primary.internal_color_format == 0
         && format.family == AnnexAPixelFamily::Rgb
         && format.numeric != AnnexANumericKind::Float;
@@ -163,11 +169,11 @@ pub(crate) fn validate_annex_a_pixel_format(
     if actual_alpha != format.alpha {
         return Err(invalid("Annex-A pixel format alpha declaration"));
     }
-    if !premultiplication_is_consistent(
-        parsed.separate_alpha_headers.is_some(),
-        image.flags.premultiplied_alpha(),
-        format.premultiplied_alpha,
-    ) {
+    if usage == AnnexAUse::Write
+        && parsed.separate_alpha_headers.is_none()
+        && image.flags.premultiplied_alpha()
+        && !format.premultiplied_alpha
+    {
         return Err(invalid("Annex-A pixel format premultiplied alpha"));
     }
     if integrated_alpha
@@ -185,17 +191,9 @@ pub(crate) fn validate_annex_a_pixel_format(
     Ok(())
 }
 
-const fn premultiplication_is_consistent(
-    separate_alpha: bool,
-    codestream_premultiplied: bool,
-    annex_a_premultiplied: bool,
-) -> bool {
-    separate_alpha || codestream_premultiplied == annex_a_premultiplied
-}
-
+// WHY: JXRLib leaves the codestream flag clear even for premultiplied formats.
 pub(crate) fn source_is_premultiplied(parsed: &ParsedCodestream) -> bool {
-    if parsed.separate_alpha_headers.is_some()
-        && let Some(annex) = &parsed.annex_a
+    if let Some(annex) = &parsed.annex_a
         && let AnnexAPixelFormat::Known(format) =
             classify_annex_a_pixel_format(annex.pixel_format_guid)
     {
@@ -239,7 +237,7 @@ mod tests {
 
     use super::{
         FormatDeclaration, GUID_PREFIX, annex_a_format_for, classify_annex_a_pixel_format,
-        native_pixel_format, premultiplication_is_consistent,
+        native_pixel_format,
     };
 
     const STRAIGHT: FormatDeclaration = FormatDeclaration {
@@ -576,12 +574,5 @@ mod tests {
                 "missing Table A.6 discriminator {code:#04x}"
             );
         }
-    }
-
-    #[test]
-    fn separate_alpha_uses_the_combined_annex_a_premultiplication_declaration() {
-        assert!(premultiplication_is_consistent(true, false, true));
-        assert!(premultiplication_is_consistent(true, true, false));
-        assert!(!premultiplication_is_consistent(false, false, true));
     }
 }
