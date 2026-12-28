@@ -192,11 +192,30 @@ fn annex_a_accepts_luma_as_integer_rgb_only_on_read() {
     let file = annex_a_with_icc(&primary, BGR24);
     let rgb = decode_u8(&file, ChannelLayout::Rgb, AlphaHandling::Drop);
     assert_eq!(rgb, gray.iter().flat_map(|&y| [y; 3]).collect::<Vec<_>>());
+    assert_eq!(
+        decode_u8(&file, ChannelLayout::Luma, AlphaHandling::Preserve),
+        gray
+    );
 
     let options = AnnexAWriteOptions::new(16, 16, BGR24);
     assert_eq!(
         write_annex_a(&primary, &options).unwrap_err().kind,
         JxrErrorKind::InvalidSyntax
+    );
+}
+
+#[test]
+fn luma_with_rgb_output_preserves_alpha_in_luma_alpha_layout() {
+    let mut primary = common::dc_only_luma_codestream(false, NONZERO_DC_MACROBLOCK);
+    let alpha = common::dc_only_luma_codestream(false, [0; 3]);
+    let gray = decode_u8(&primary, ChannelLayout::Luma, AlphaHandling::Drop);
+    primary[11] = 0x71;
+    let options = AnnexAWriteOptions::new(16, 16, [0xa5; 16]).with_separate_alpha(&alpha);
+    let file = write_annex_a(&primary, &options).unwrap();
+    let samples = decode_u8(&file, ChannelLayout::LumaAlpha, AlphaHandling::Preserve);
+    assert_eq!(
+        samples,
+        gray.iter().flat_map(|&y| [y, 128]).collect::<Vec<_>>()
     );
 }
 

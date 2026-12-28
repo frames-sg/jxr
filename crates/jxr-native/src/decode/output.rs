@@ -3,9 +3,9 @@
 use core::ops::Range;
 
 use jxr_core::{
-    AlphaHandling, BackendKind, BackendRequest, ColorFormat, DecodeReport, DecodeRequest,
-    DecodeStage, DecodedImage, DecodedSamples, DecodedSamplesMut, FallbackReason, JxrError,
-    JxrErrorKind, PlaneDescriptor, PreparedPlan, StageExecutor, StageReport,
+    AlphaHandling, BackendKind, BackendRequest, ChannelLayout, ColorFormat, DecodeReport,
+    DecodeRequest, DecodeStage, DecodedImage, DecodedSamples, DecodedSamplesMut, FallbackReason,
+    JxrError, JxrErrorKind, PlaneDescriptor, PreparedPlan, StageExecutor, StageReport,
 };
 
 use crate::{
@@ -403,6 +403,23 @@ pub fn prepare_output_format(
         OutputBitDepth::Rgb101010
     } else {
         bit_depth
+    };
+    let output_color = if output_color == ColorFormat::Rgb
+        && plan.info.primary.color_format == ColorFormat::Luma
+        && matches!(
+            request.output.channel_layout(),
+            Some(ChannelLayout::Luma | ChannelLayout::LumaAlpha)
+        )
+        && matches!(
+            bit_depth,
+            OutputBitDepth::U8
+                | OutputBitDepth::U16 { .. }
+                | OutputBitDepth::I16 { .. }
+                | OutputBitDepth::I32 { .. }
+        ) {
+        ColorFormat::Luma
+    } else {
+        output_color
     };
     let output = OutputFormatRequest {
         internal_color: reconstructed_color(
