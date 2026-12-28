@@ -38,6 +38,13 @@ pub fn parse_codestream(bytes: &[u8]) -> Result<ParsedCodestream, NativeError> {
             annex_a: None,
         });
     }
+    parse_annex_a_codestream(bytes, true)
+}
+
+pub(crate) fn parse_annex_a_codestream(
+    bytes: &[u8],
+    allow_luma_rgb: bool,
+) -> Result<ParsedCodestream, NativeError> {
     let annex_a = parse_annex_a(bytes)?;
     let range = annex_a.codestream_range.clone();
     let codestream = &bytes[range.clone()];
@@ -58,7 +65,7 @@ pub fn parse_codestream(bytes: &[u8]) -> Result<ParsedCodestream, NativeError> {
         separate_alpha_directory,
         annex_a: Some(annex_a),
     };
-    crate::pixel_format::validate_annex_a_pixel_format(&parsed)?;
+    crate::pixel_format::validate_annex_a_pixel_format(&parsed, allow_luma_rgb)?;
     Ok(parsed)
 }
 
