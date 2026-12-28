@@ -74,7 +74,9 @@ impl<'a> AnnexAWriteOptions<'a> {
         self
     }
 
-    /// Attach a separately encoded raw alpha codestream.
+    /// Attach a separately encoded raw alpha codestream. Neither stream may
+    /// declare interleaved or premultiplied alpha. The pixel format declares
+    /// premultiplication for the pair.
     #[must_use]
     pub const fn with_separate_alpha(mut self, codestream: &'a [u8]) -> Self {
         self.separate_alpha = Some(codestream);
@@ -160,26 +162,24 @@ pub(crate) fn complete_annex_a(
             field: "Annex-A payload placement",
         });
     }
-    let options = AnnexAWriteOptions {
-        icc_profile: None,
-        separate_alpha: None,
-        ..*options
-    };
     let primary = &file[layout.primary_offset..layout.primary_offset + primary];
-    validate_options(primary, &options)?;
-    if let (Some(offset), Some(length)) = (layout.alpha_offset, alpha) {
-        validate_raw_codestream(
-            &file[offset..offset + length],
-            options.width,
-            options.height,
-            true,
-        )?;
-    }
+    let separate_alpha = layout
+        .alpha_offset
+        .zip(alpha)
+        .map(|(offset, length)| &file[offset..offset + length]);
+    validate_options(
+        primary,
+        &AnnexAWriteOptions {
+            icc_profile: None,
+            separate_alpha,
+            ..*options
+        },
+    )?;
     file[..layout.primary_offset].fill(0);
     if let Some(offset) = layout.alpha_offset {
         file[layout.primary_offset + payloads.primary..offset].fill(0);
     }
-    complete(file, payloads, &options, &layout)
+    complete(file, payloads, options, &layout)
 }
 
 /// Write the header, directory and pixel format of a file whose payloads
@@ -390,7 +390,7 @@ fn write_payloads(
 }
 
 fn validate_options(primary: &[u8], options: &AnnexAWriteOptions<'_>) -> Result<(), NativeError> {
-    validate_raw_codestream(primary, options.width, options.height, false)?;
+    validate_raw_codestream(primary, options, false)?;
     if !options.horizontal_resolution_dpi.is_finite()
         || options.horizontal_resolution_dpi <= 0.0
         || !options.vertical_resolution_dpi.is_finite()
@@ -406,15 +406,14 @@ fn validate_options(primary: &[u8], options: &AnnexAWriteOptions<'_>) -> Result<
         });
     }
     if let Some(alpha) = options.separate_alpha {
-        validate_raw_codestream(alpha, options.width, options.height, true)?;
+        validate_raw_codestream(alpha, options, true)?;
     }
     Ok(())
 }
 
 fn validate_raw_codestream(
     bytes: &[u8],
-    width: u32,
-    height: u32,
+    options: &AnnexAWriteOptions<'_>,
     alpha: bool,
 ) -> Result<(), NativeError> {
     if !bytes.starts_with(b"WMPHOTO\0") {
@@ -423,13 +422,21 @@ fn validate_raw_codestream(
         });
     }
     let parsed = parse_codestream(bytes)?;
-    if parsed.headers.image.width != width || parsed.headers.image.height != height {
+    let image = &parsed.headers.image;
+    if image.width != options.width || image.height != options.height {
         return Err(NativeError::InvalidSyntax {
             field: if alpha {
                 "Annex-A separate alpha dimensions"
             } else {
                 "Annex-A/codestream dimension mismatch"
             },
+        });
+    }
+    if options.separate_alpha.is_some()
+        && (image.flags.alpha_plane() || image.flags.premultiplied_alpha())
+    {
+        return Err(NativeError::InvalidSyntax {
+            field: "conflicting separate alpha declarations",
         });
     }
     Ok(())

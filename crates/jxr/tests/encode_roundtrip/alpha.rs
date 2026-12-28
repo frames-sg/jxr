@@ -238,6 +238,37 @@ fn the_alpha_mode_decides_how_many_codestreams_an_image_takes() {
 }
 
 #[test]
+fn writer_rejects_conflicting_alpha_declarations_in_separate_streams() {
+    const PREMULTIPLIED_ALPHA_FLAG: u8 = 0x02;
+    let pixels = [100, 80, 40, 128].repeat(16 * 16);
+    let format = PixelFormat::U8(ChannelLayout::Bgra);
+    let image = SourceImage::new(16, 16, format, SourceSamples::U8(&pixels)).unwrap();
+    let request = EncodeRequest::lossless();
+    let separate = encode_codestreams(&image, &request).unwrap();
+    let alpha = separate.alpha.unwrap();
+    let integrated =
+        encode_codestream(&image, &request.with_alpha_mode(AlphaMode::Integrated)).unwrap();
+    let mut flagged_primary = separate.primary.clone();
+    let mut flagged_alpha = alpha.clone();
+    flagged_primary[10] |= PREMULTIPLIED_ALPHA_FLAG;
+    flagged_alpha[10] |= PREMULTIPLIED_ALPHA_FLAG;
+
+    for (primary, separate_alpha) in [
+        (&flagged_primary, &alpha),
+        (&separate.primary, &flagged_alpha),
+        (&integrated, &alpha),
+        (&separate.primary, &integrated),
+    ] {
+        let options = AnnexAWriteOptions::new(16, 16, separate.pixel_format)
+            .with_separate_alpha(separate_alpha);
+        assert_eq!(
+            write_annex_a(primary, &options).unwrap_err().kind,
+            JxrErrorKind::InvalidSyntax
+        );
+    }
+}
+
+#[test]
 fn sources_without_alpha_ignore_the_alpha_options() {
     let (width, height) = (40_u32, 24_u32);
     let format = PixelFormat::U8(ChannelLayout::Rgb);
